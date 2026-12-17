@@ -560,10 +560,31 @@ function escolheNome(cols,fixas){
   if(!c.length)return null;
   const rec=c.filter(x=>achaPerfil(x));
   return(rec.length?rec:c).slice().sort((a,b)=>b.length-a.length)[0]}
+/* lista inteira colada numa linha só (sem quebra entre os itens): separa "nome qtd nome qtd ..." */
+function divideLinhaUnica(t,sobra){
+  const out=[],cols=colunas(t);let pend=[];
+  if(cols.length>=4&&cols.filter(ehNumero).length>=2){
+    cols.forEach(c=>{if(ehNumero(c)){if(pend.length){out.push({nome:pend.join(' ').trim(),qtd:qtdNum(c)});pend=[]}}else if(!ehUnid(c))pend.push(c)});
+    if(pend.length)sobra.push(pend.join(' '));
+    return out}
+  const tk=t.replace(/[;,]+(\s|$)/g,' ').split(/\s+/).filter(Boolean);
+  const MED=/^(M|MT|MTS|METRO|METROS|MM|CM|KG|KGS|L|LT|LTS|POL|X)$/i,SEP=/^[-–|\/:]+$/;
+  let i=0;
+  while(i<tk.length){const x=tk[i],prox=tk[i+1];
+    if(ehNumero(x)&&pend.length&&!(prox&&MED.test(prox))){
+      let j=i+1;if(prox&&ehUnid(prox))j++;
+      while(tk[j]&&SEP.test(tk[j]))j++;
+      if(!tk[j]||/^[A-Za-zÀ-ú]/.test(tk[j])){
+        out.push({nome:pend.join(' ').replace(/[\s\-–:=]+$/,''),qtd:qtdNum(x)});pend=[];i=j;continue}}
+    pend.push(x);i++}
+  if(pend.length)sobra.push(pend.join(' '));
+  return out}
 function lerRomaneio(txt,ignoradas){
   const out=[],sobra=Array.isArray(ignoradas)?ignoradas:[];
   let linhas=String(txt||'').split(QUEBRA_LINHA).map(s=>s.trim()).filter(Boolean);
   linhas=tiraSequencia(linhas);
+  if(linhas.length===1){const aux=[],div=divideLinhaUnica(linhas[0],aux);
+    if(div.length>=2){div.forEach(x=>out.push(x));aux.forEach(x=>sobra.push(x));return out}}
   const tabela=linhas.map(colunas);
   /* coluna de texto igual em quase todas as linhas (evento, observação...) não é nome de item */
   const multi=tabela.filter(c=>c.length>1&&c.some(ehNumero)),cont=new Map();
