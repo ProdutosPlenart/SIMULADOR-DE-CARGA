@@ -1,0 +1,1833 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de Carga Plenart</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+/* VOICE: ferramenta de pátio, direta, no padrão das calculadoras Plenart
+   IDEA: a carroceria vista de dentro, um Tetris de volumes reais
+   PICTURE: o caminhão em 3D com cada palete, feixe e caixa no lugar
+   COLOUR and TYPE: azul-marinho e laranja Plenart; Montserrat + Open Sans
+   LAYOUT: abas (Carga, Simulação, Volumes, Frota); 3D grande no topo da simulação */
+:root{color-scheme:light dark;--azul:#17325c;--laranja:#f07f13;--bg:light-dark(#f2f4f8,#0c1626);--card:light-dark(#fff,#15223a);--ink:light-dark(#1c2533,#e5eaf2);--muted:light-dark(#66738a,#9aa8bf);--borda:light-dark(#d9dfe9,#2a3a57);--azul-claro:light-dark(#e8eef8,#1b2b48);--laranja-claro:light-dark(#fff3e6,#3a2a17);--verde:#1f9d55;--vermelho:#d64545;--sombra:0 2px 10px rgba(16,32,64,.08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Open Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.mont{font-family:Montserrat,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--card);border:1.5px solid var(--borda);border-radius:7px;padding:7px 9px;font-size:16px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--laranja)}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:8px;padding:10px 16px;min-height:42px;cursor:pointer;font-family:Montserrat,sans-serif;font-weight:700;font-size:.82rem;background:var(--azul);color:#fff}
+.btn:hover{filter:brightness(1.12)}.btn:focus-visible{outline:3px solid var(--laranja);outline-offset:2px}
+.btn.lar{background:var(--laranja)}.btn.lin{background:transparent;color:var(--azul);border:1.5px solid var(--azul)}.btn.ver{background:transparent;color:var(--vermelho);border:1.5px solid var(--vermelho)}
+:root[data-theme=dark] .btn.lin{color:#9fc0ff;border-color:#9fc0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.lin{color:#9fc0ff;border-color:#9fc0ff}}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--azul);color:#fff;padding:14px max(3vw,14px);display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:4px solid var(--laranja)}
+.top h1{margin:0;font-size:1.25rem;font-weight:800;flex:1;display:flex;align-items:center;gap:10px}
+.top h1 i{color:var(--laranja)}
+.top input{background:#fff;color:#1c2533;border:0;min-width:240px}
+.abas{display:flex;gap:4px;padding:0 max(3vw,14px);background:var(--azul);overflow-x:auto}
+.abas button{background:transparent;border:0;color:#c9d5ea;padding:12px 16px;font-family:Montserrat,sans-serif;font-weight:700;font-size:.82rem;cursor:pointer;border-radius:8px 8px 0 0;white-space:nowrap}
+.abas button.on{background:var(--bg);color:var(--laranja)}
+main{padding:18px max(3vw,14px) 60px;max-width:1400px;margin:0 auto}
+.card{background:var(--card);border-radius:10px;box-shadow:var(--sombra);margin-bottom:16px;overflow:hidden}
+.card>h2{margin:0;padding:12px 18px;font-size:.88rem;text-transform:uppercase;letter-spacing:.3px;color:var(--azul);background:var(--azul-claro);border-bottom:2px solid var(--laranja);display:flex;align-items:center;gap:9px}
+:root[data-theme=dark] .card>h2{color:#cfe0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .card>h2{color:#cfe0ff}}
+.card>h2 i{color:var(--laranja)}
+.pad{padding:14px 18px}
+.linha{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.nota{font-size:.8rem;color:var(--muted)}
+.vazio{padding:28px;text-align:center;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{font-family:Montserrat,sans-serif;font-size:.68rem;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 8px;border-bottom:2px solid var(--borda);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--borda);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input,td select{padding:5px 7px;font-size:14px}
+td input[type=number]{width:78px;text-align:right}
+tr.pend td{background:var(--laranja-claro)}
+.tag{display:inline-block;padding:2px 8px;border-radius:9px;font-size:.68rem;font-weight:700;font-family:Montserrat,sans-serif}
+.tag.auto{background:#e3f6ea;color:#1b7a43}.tag.esc{background:var(--laranja);color:#fff}.tag.est{background:#fff1c2;color:#7a5a00}
+.ico{background:none;border:0;cursor:pointer;color:var(--vermelho);font-size:1rem;padding:6px}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:14px 18px;background:var(--laranja-claro);border-top:2px solid var(--laranja)}
+.tot div{text-align:center}.tot b{display:block;font-family:Montserrat,sans-serif;font-size:1.15rem;color:var(--azul)}
+:root[data-theme=dark] .tot b{color:#ffd2a6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tot b{color:#ffd2a6}}
+.drop{display:flex;align-items:center;gap:14px;border:2px dashed var(--laranja);border-radius:10px;padding:16px 18px;cursor:pointer;background:var(--laranja-claro)}
+.drop i{font-size:2rem;color:var(--laranja)}.drop b{font-family:Montserrat,sans-serif;color:var(--ink)}
+.drop.over{border-style:solid;box-shadow:0 0 0 4px rgba(240,127,19,.2)}
+.drop:focus-within{outline:3px solid var(--laranja)}
+.tot span{font-size:.7rem;text-transform:uppercase;color:var(--muted);font-family:Montserrat,sans-serif;font-weight:700}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+
+<div class="top">
+  <h1><i class="fa-solid fa-truck-ramp-box"></i> Simulador de Carga</h1>
+  <input id="titulo" placeholder="Nome da carga / evento (ex.: CBM São Paulo – ida 1)">
+</div>
+<nav class="abas" id="abas">
+  <button data-a="carga" class="on"><i class="fa-solid fa-list-check"></i> 1. Carga</button>
+  <button data-a="sim"><i class="fa-solid fa-cube"></i> 2. Simulação 3D</button>
+  <button data-a="cat"><i class="fa-solid fa-boxes-stacked"></i> Cadastro de volumes</button>
+  <button data-a="frota"><i class="fa-solid fa-truck"></i> Frota</button>
+</nav>
+
+<main>
+<!-- ===== ABA CARGA ===== -->
+<section id="a-carga">
+  <div class="card" id="cRom">
+    <h2><i class="fa-solid fa-paste"></i> Romaneio da quantificação</h2>
+    <div class="pad">
+      <label class="drop" id="drop" for="fArq">
+        <i class="fa-solid fa-file-arrow-up"></i>
+        <span><b>Anexar romaneio (PDF ou imagem)</b><br><span class="nota">Clique para escolher ou arraste o arquivo aqui (PDF, foto ou print, TXT ou CSV). Também dá para colar um print com Ctrl+V.</span></span>
+      </label>
+      <input type="file" id="fArq" accept=".pdf,.txt,.csv,.png,.jpg,.jpeg,.webp,.bmp,.gif,application/pdf,text/plain,image/*" hidden>
+      <p class="nota" id="arqStatus" hidden style="margin:8px 0 0"></p>
+      <p class="nota" style="margin:10px 0 6px">Ou cole o texto do romaneio:</p>
+      <textarea id="txtRom" rows="6" style="width:100%" placeholder="Cole aqui o romaneio (uma linha por item). Ex.:&#10;TRELIÇA Q30 3M	un	24&#10;PLACA PISO ELEVADO 1000X1000 - 340&#10;12 BANHEIRO QUÍMICO STANDARD"></textarea>
+      <div class="linha" style="margin-top:10px">
+        <button class="btn lar" id="bLer"><i class="fa-solid fa-wand-magic-sparkles"></i> Ler romaneio</button>
+        <button class="btn lin" id="bImp" hidden><i class="fa-solid fa-file-import"></i> Puxar da quantificação</button>
+        <button class="btn lin" id="bAdd"><i class="fa-solid fa-plus"></i> Adicionar item na mão</button>
+        <button class="btn lin" id="bPalTrel"><i class="fa-solid fa-pallet"></i> Treliça: solta / em palete</button>
+        <span style="flex:1"></span>
+        <button class="btn ver" id="bLimpar"><i class="fa-solid fa-trash"></i> Limpar carga</button>
+      </div>
+      <p class="nota">Aceita colar direto da tabela das quantificações, do Excel ou da O.S. O sistema reconhece o tipo de volume pelo nome. Peças com comprimento no nome (3M, 4,90 MTS) já entram com a medida certa.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h2><i class="fa-solid fa-list"></i> Itens da carga</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Item do romaneio</th><th class="n">Qtd</th><th>Como viaja (tipo de volume)</th><th class="n">Volumes</th><th class="n">Peso</th><th>Descarga</th><th></th></tr></thead>
+      <tbody id="tbCarga"></tbody>
+    </table></div>
+    <div class="tot" id="totCarga"></div>
+    <div class="pad linha" style="justify-content:flex-end">
+      <span class="nota" style="flex:1">Descarga: 1 = sai primeiro (vai perto da porta). Use quando o caminhão faz mais de uma parada ou quando uma parte da montagem começa antes.</span>
+      <button class="btn lar" id="bIrSim"><i class="fa-solid fa-cube"></i> Simular carregamento</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.simgrid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.simgrid{grid-template-columns:minmax(0,1fr)}}
+.modo{display:flex;background:var(--azul-claro);border-radius:8px;padding:3px;margin-bottom:12px}
+.modo button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:6px;cursor:pointer;font-family:Montserrat,sans-serif;font-weight:700;font-size:.74rem;color:var(--muted)}
+.modo button.on{background:var(--card);color:var(--laranja);box-shadow:var(--sombra)}
+.vlist label{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--borda);font-size:.84rem;cursor:pointer}
+.vlist label small{color:var(--muted);display:block;font-size:.72rem}
+.vlist input[type=number]{width:58px;padding:4px 6px}
+.vlist h4{margin:12px 0 2px;font-family:Montserrat,sans-serif;font-size:.7rem;text-transform:uppercase;color:var(--muted)}
+.viewer{position:relative;height:min(62vh,560px);min-height:340px;background:#0d1b31;border-radius:10px;overflow:hidden}
+.viewer canvas{display:block}
+.vinfo{position:absolute;left:12px;top:12px;background:rgba(10,20,38,.88);color:#e5eaf2;border-radius:8px;padding:10px 12px;font-size:.78rem;max-width:280px;pointer-events:none}
+.vinfo b{font-family:Montserrat,sans-serif;color:#ffb066;display:block;font-size:.9rem}
+.vsel{position:absolute;right:12px;top:12px;background:rgba(10,20,38,.88);color:#e5eaf2;border-radius:8px;padding:8px 10px;font-size:.74rem;max-width:230px}
+.vsel b{color:#fff}
+.vleg{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:5px;max-width:min(560px,80%)}
+.vleg span{background:rgba(10,20,38,.88);color:#dfe6f0;border-radius:6px;padding:2px 7px;font-size:.66rem;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.vleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.vdrag{position:absolute;right:12px;bottom:12px;background:rgba(10,20,38,.9);color:#dfe6f0;border:1.5px solid #3c5a86;border-radius:8px;padding:7px 12px;font-size:.72rem;font-family:Montserrat,sans-serif;font-weight:700;cursor:pointer}
+.vdrag.on{background:var(--laranja);border-color:var(--laranja);color:#fff}
+.vdrag b{font-weight:800}
+.passo{display:flex;align-items:center;gap:10px;padding:10px 0}
+.passo input{flex:1;accent-color:var(--laranja);padding:0;border:0}
+.passo b{font-family:Montserrat,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:12px}
+.vcard{background:var(--card);border:2px solid var(--borda);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left}
+.vcard.on{border-color:var(--laranja);box-shadow:0 0 0 3px rgba(240,127,19,.18)}
+.vcard h3{margin:0 0 6px;font-size:.86rem;color:var(--ink)}
+.bar{height:7px;background:var(--azul-claro);border-radius:5px;overflow:hidden;margin:2px 0 6px}
+.bar i{display:block;height:100%;background:var(--verde);border-radius:5px}
+.bar i.alto{background:var(--laranja)}.bar i.cheio{background:var(--vermelho)}
+.mini{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
+.eix{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+@media(max-width:560px){.eix{grid-template-columns:1fr}}
+.eix>div{background:var(--azul-claro);border-radius:8px;padding:10px 12px}
+.eix .bar{background:var(--card);height:9px;margin:6px 0 5px}
+.eix .lbl{font-family:Montserrat,sans-serif;font-weight:700;font-size:.66rem;text-transform:uppercase;color:var(--muted)}
+.eix .v{font-family:Montserrat,sans-serif;font-weight:800;font-size:1.2rem;color:var(--azul)}
+:root[data-theme=dark] .eix .v{color:#cfe0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .eix .v{color:#cfe0ff}}
+.perf{display:flex;align-items:flex-end;gap:2px;height:110px;padding:0 2px;border-bottom:2px solid var(--borda)}
+.perf i{flex:1;background:var(--verde);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.perf i.alto{background:var(--laranja)}.perf i.pico{background:var(--vermelho)}
+.perfx{display:flex;gap:2px;padding:4px 2px 0;font-size:.6rem;color:var(--muted);font-family:Montserrat,sans-serif}
+.perfx span{flex:1;text-align:center}
+.marcas{position:relative;height:18px;margin-top:2px}
+.marcas b{position:absolute;transform:translateX(-50%);max-width:48%;overflow:hidden;text-overflow:ellipsis;font-size:.62rem;font-family:Montserrat,sans-serif;color:var(--laranja);white-space:nowrap}
+.mv-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:12px}
+.mv-top b{font-family:Montserrat,sans-serif;color:var(--azul)}
+:root[data-theme=dark] .mv-top b{color:#cfe0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .mv-top b{color:#cfe0ff}}
+.mv-linha{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.mv-bloco{display:flex;flex-direction:column;gap:6px;min-width:150px}
+.mv-lbl{font-family:Montserrat,sans-serif;font-weight:700;font-size:.64rem;text-transform:uppercase;color:var(--muted)}
+.mv-chk{display:flex;align-items:center;gap:8px;font-size:.78rem;padding:6px 2px;cursor:pointer}
+.mv-chk small{display:block;color:var(--muted);font-size:.68rem}
+.mv-b{justify-content:flex-start;min-height:38px;font-size:.76rem;padding:8px 12px}
+.mv-cruz{display:grid;grid-template-columns:repeat(3,62px);grid-template-rows:repeat(3,44px);gap:5px;justify-content:start}
+.mv-cruz button{border:1.5px solid var(--azul);background:var(--card);color:var(--azul);border-radius:7px;cursor:pointer;font-size:.95rem;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px}
+.mv-cruz small{font-size:.58rem;font-family:Montserrat,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.2px}
+:root[data-theme=dark] .mv-cruz button{color:#9fc0ff;border-color:#9fc0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .mv-cruz button{color:#9fc0ff;border-color:#9fc0ff}}
+.mv-cruz button:hover{background:var(--laranja);border-color:var(--laranja);color:#fff}
+.mv-cruz button[data-mv="x-"]{grid-row:1;grid-column:2}.mv-cruz button[data-mv="y-"]{grid-row:2;grid-column:1}
+.mv-cruz .mv-meio{grid-row:2;grid-column:2;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:1rem}
+.mv-cruz button[data-mv="y+"]{grid-row:2;grid-column:3}.mv-cruz button[data-mv="x+"]{grid-row:3;grid-column:2}
+#mvTrocar.on{background:var(--laranja);color:#fff;border-color:var(--laranja)}
+#tbOrdem tr{cursor:pointer}
+#tbOrdem tr.sel td{background:var(--laranja-claro);font-weight:600}
+.alerta{background:#fde8e8;color:#8a1f1f;border-left:4px solid var(--vermelho);padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:.85rem}
+.ok{background:#e3f6ea;color:#14532d;border-left:4px solid var(--verde);padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:.85rem}
+</style>
+
+<!-- ===== ABA SIMULAÇÃO ===== -->
+<section id="a-sim" hidden>
+  <div class="simgrid">
+    <div class="card">
+      <h2><i class="fa-solid fa-sliders"></i> Caminhões</h2>
+      <div class="pad">
+        <div class="modo" id="modo">
+          <button data-m="sugerir" class="on">Sugerir frota</button>
+          <button data-m="escolher">Eu escolho</button>
+        </div>
+        <p class="nota" id="modoTxt"></p>
+        <div class="vlist" id="vlist"></div>
+        <button class="btn lar" id="bSim" style="width:100%;justify-content:center;margin-top:14px"><i class="fa-solid fa-play"></i> Simular</button>
+      </div>
+    </div>
+    <div>
+      <div id="simMsg"></div>
+      <div class="vcards" id="vcards"></div>
+      <div class="viewer" id="v3d">
+        <div class="vinfo" id="vinfo" hidden></div>
+        <div class="vsel" id="vsel"></div>
+        <div class="vleg" id="vleg"></div>
+        <button class="vdrag" id="vDrag" type="button"><i class="fa-solid fa-hand-pointer"></i> Arrastar volumes: <b>desligado</b></button>
+      </div>
+      <div class="passo">
+        <button class="btn lin" id="bPlay" title="Animar a sequência de carregamento"><i class="fa-solid fa-play"></i></button>
+        <input type="range" id="passo" min="0" max="0" value="0" aria-label="Ordem de carregamento">
+        <b id="passoTxt">0 / 0</b>
+      </div>
+      <div class="card" id="cMover" hidden>
+        <h2><i class="fa-solid fa-arrows-up-down-left-right"></i> Mover volume
+          <span style="flex:1"></span>
+          <button class="btn lin" id="mvDesfazer" style="min-height:34px;padding:6px 12px"><i class="fa-solid fa-rotate-left"></i> Desfazer</button>
+          <button class="btn lin" id="mvAuto" style="min-height:34px;padding:6px 12px"><i class="fa-solid fa-wand-magic-sparkles"></i> Refazer automático</button></h2>
+        <div class="pad">
+          <div class="mv-top"><b id="mvNome">—</b><span class="nota" id="mvPos"></span></div>
+          <div class="mv-linha">
+            <div class="mv-bloco">
+              <div class="mv-lbl">Pelo piso (visto de cima)</div>
+              <div class="mv-cruz">
+                <button data-mv="x-" title="Para a cabine">▲<small>cabine</small></button>
+                <button data-mv="y-" title="Para o lado esquerdo">◀<small>esq.</small></button>
+                <span class="mv-meio">↕</span>
+                <button data-mv="y+" title="Para o lado direito">▶<small>dir.</small></button>
+                <button data-mv="x+" title="Para a traseira">▼<small>traseira</small></button>
+              </div>
+            </div>
+            <div class="mv-bloco">
+              <div class="mv-lbl">Altura</div>
+              <button class="btn lin mv-b" data-mv="z+"><i class="fa-solid fa-arrow-up"></i> Subir</button>
+              <button class="btn lin mv-b" data-mv="z-"><i class="fa-solid fa-arrow-down"></i> Descer</button>
+              <button class="btn lin mv-b" id="mvApoio"><i class="fa-solid fa-angles-down"></i> Encostar no apoio</button>
+            </div>
+            <div class="mv-bloco">
+              <div class="mv-lbl">Passo</div>
+              <select id="mvPasso"><option value="0.05">5 cm</option><option value="0.1" selected>10 cm</option><option value="0.25">25 cm</option><option value="0.5">50 cm</option></select>
+              <label class="mv-chk"><input type="checkbox" id="mvPilha"> <span>Levar a pilha junto <small id="mvPilhaN"></small></span></label>
+              <button class="btn lin mv-b" id="mvGirar"><i class="fa-solid fa-rotate"></i> Girar 90°</button>
+              <button class="btn lin mv-b" id="mvTrocar"><i class="fa-solid fa-right-left"></i> Trocar com outro</button>
+            </div>
+          </div>
+          <p class="nota" style="margin:10px 0 0">Clique num volume no 3D (ou numa linha da ordem de carregamento) para escolher. Para <b>arrastar com o mouse</b>, ligue o botão <b>Arrastar volumes</b> no canto do 3D. Também dá para usar as setas do teclado: ←→ frente e trás, ↑↓ lados, Page Up/Down altura. O peso por eixo se refaz a cada movimento.</p>
+          <div id="mvAviso"></div>
+        </div>
+      </div>
+      <div class="card" id="cPeso">
+        <h2><i class="fa-solid fa-scale-balanced"></i> Distribuição do peso</h2>
+        <div class="pad" id="peso"></div>
+      </div>
+      <div class="card">
+        <h2><i class="fa-solid fa-clipboard-list"></i> Ordem de carregamento <span style="flex:1"></span>
+          <button class="btn lin" id="bCopiar" style="min-height:34px;padding:6px 12px"><i class="fa-solid fa-copy"></i> Copiar</button>
+          <button class="btn lin" id="bPrint" style="min-height:34px;padding:6px 12px"><i class="fa-solid fa-print"></i> Imprimir</button></h2>
+        <div class="scroll"><table>
+          <thead><tr><th class="n">Seq.</th><th>Volume</th><th>Item</th><th class="n">C x L x A (m)</th><th class="n">Peso</th><th>Posição</th></tr></thead>
+          <tbody id="tbOrdem"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== ABA CADASTRO DE VOLUMES ===== -->
+<section id="a-cat" hidden>
+  <div class="card">
+    <h2><i class="fa-solid fa-boxes-stacked"></i> Como cada material viaja</h2>
+    <div class="pad">
+      <p class="nota" style="margin-top:0"><b>Caixa / palete / pilha</b>: medidas do volume cheio e quantas peças cabem nele. <b>Peça longa</b>: o comprimento vem do nome do item (3M, 4,90 MTS), aqui só a seção e o peso por metro; "peças por volume" junta em feixe; com <b>Gira</b> marcado ela vai atravessada na carroceria sempre que o comprimento couber na largura (como a treliça). <b>Aguenta em cima</b> 0 = nada em cima. <b>Máx. na pilha</b>: quantos volumes podem ficar empilhados um sobre o outro (0 = sem limite); use para o que não pode subir muito sem cair. <b>Pilha junto com</b>: escreva o mesmo nome em dois volumes (ex.: <i>caixa-piso</i> na caixa de pé e na de trava) para o limite valer para o monte inteiro, e não para cada tipo — sem isso, 5 de um mais 5 do outro viram uma pilha de 10. <b>Vai amarrado em</b>: o item não vira volume separado, ele acompanha outro volume e só soma o peso nele (é o caso da cinta com catraca, que vai amarrando o palete de placa). <b>Sobra vai em</b>: quando o resto da conta não enche um volume cheio, ele vai nesse volume menor (ex.: caçamba de travessa 250 com sobra na de 100). <span class="tag est">ESTIMADO</span> = valor de referência, conferir e marcar ✓.</p>
+      <div class="linha">
+        <button class="btn lar" id="bNovoP"><i class="fa-solid fa-plus"></i> Novo tipo de volume</button>
+        <input id="fCat" placeholder="Filtrar…" style="max-width:220px">
+        <span style="flex:1"></span>
+        <button class="btn lar" id="bNuvem"><i class="fa-solid fa-cloud-arrow-down"></i> Puxar do banco de produtos</button>
+        <button class="btn lin" id="bBkp"><i class="fa-solid fa-copy"></i> Copiar backup</button>
+        <button class="btn lin" id="bRest"><i class="fa-solid fa-upload"></i> Colar backup</button>
+        <button class="btn ver" id="bPadrao"><i class="fa-solid fa-rotate-left"></i> Restaurar padrão</button>
+      </div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>✓</th><th>Nome do volume</th><th>Palavras do nome do item</th><th>Grupo</th><th>Tipo</th><th class="n">C (m)</th><th class="n">L (m)</th><th class="n">A (m)</th><th class="n">Seção (m)</th><th class="n">Peso peça (kg ou kg/m)</th><th class="n">Peças/vol.</th><th>Sobra vai em</th><th>Vai amarrado em</th><th class="n">Tara (kg)</th><th>Altura proporcional</th><th>Gira</th><th class="n">Aguenta em cima (kg)</th><th class="n">Máx. na pilha</th><th>Pilha junto com</th><th>Vai em cima</th><th></th></tr></thead>
+      <tbody id="tbCat"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ===== ABA FROTA ===== -->
+<section id="a-frota" hidden>
+  <div class="card">
+    <h2><i class="fa-solid fa-truck"></i> Frota própria</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Caminhão / placa</th><th>Carroceria</th><th class="n">Comp. útil (m)</th><th class="n">Largura útil (m)</th><th class="n">Altura útil (m)</th><th class="n">Carga máx. (kg)</th><th class="n">Eixo diant. (m)</th><th class="n">Eixo tras. (m)</th><th class="n">Limite diant. (kg)</th><th class="n">Limite tras. (kg)</th><th></th></tr></thead>
+      <tbody id="tbProp"></tbody>
+    </table></div>
+    <div class="pad"><button class="btn lar" id="bNovoV"><i class="fa-solid fa-plus"></i> Cadastrar caminhão</button>
+    <p class="nota"><b>Medidas internas úteis</b> da carroceria. Em carroceria aberta, a altura útil é até onde vocês carregam com segurança (limite de altura na estrada: 4,40 m do chão).<br><b>Eixo diant./tras.</b>: onde fica cada eixo medindo a partir do começo da carroceria — negativo quando o eixo fica antes dela (embaixo da cabine). É o que o simulador usa para repartir o peso.<br><b>Limite diant./tras.</b>: deixe 0 para o simulador só mostrar a repartição. Se vocês souberem quanto de carga cada eixo aguenta nesse caminhão, preencham e ele passa a avisar quando passar.</p></div>
+  </div>
+  <div class="card">
+    <h2><i class="fa-solid fa-truck-moving"></i> Tipos padrão (frete terceirizado)</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Tipo</th><th>Carroceria</th><th class="n">Comp. útil (m)</th><th class="n">Largura útil (m)</th><th class="n">Altura útil (m)</th><th class="n">Carga máx. (kg)</th><th class="n">Eixo diant. (m)</th><th class="n">Eixo tras. (m)</th><th class="n">Limite diant. (kg)</th><th class="n">Limite tras. (kg)</th></tr></thead>
+      <tbody id="tbPad"></tbody>
+    </table></div>
+  </div>
+</section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(8,16,30,.55);display:flex;align-items:center;justify-content:center;z-index:2000;padding:16px}
+.modal[hidden]{display:none}
+.modal .box{background:var(--card);border-radius:12px;max-width:520px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3);overflow:hidden}
+.modal h3{margin:0;padding:14px 18px;background:var(--azul);color:#fff;font-size:.95rem;border-bottom:3px solid var(--laranja)}
+.modal .corpo{padding:16px 18px;max-height:62vh;overflow:auto}
+.modal .box.larga{max-width:860px}
+.nv-tab{width:100%;border-collapse:collapse;font-size:.8rem}
+.nv-tab th{font-family:Montserrat,sans-serif;font-size:.62rem;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 6px;border-bottom:2px solid var(--borda);position:sticky;top:0;background:var(--card)}
+.nv-tab td{padding:5px 6px;border-bottom:1px solid var(--borda)}
+.nv-tab td.de{color:var(--muted);text-decoration:line-through}
+.nv-tab td.para{font-weight:700;color:var(--azul)}
+:root[data-theme=dark] .nv-tab td.para{color:#cfe0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nv-tab td.para{color:#cfe0ff}}
+.nv-cfg{display:grid;gap:8px;margin-bottom:12px}
+.nv-cfg input{width:100%}
+.modal .acoes{display:flex;gap:10px;justify-content:flex-end;padding:0 18px 16px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--azul);color:#fff;padding:10px 18px;border-radius:8px;font-size:.85rem;z-index:3000;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#print{display:none}
+@media print{
+  body{background:#fff;color:#000}.top input,.abas,main{display:none!important}
+  #print{display:block;padding:10px}#print img{width:100%;border:1px solid #999;margin:8px 0}
+  #print table{font-size:11px}#print td,#print th{border-bottom:1px solid #bbb;color:#000}
+}
+</style>
+<div class="modal" id="modal" hidden><div class="box"><h3 id="mTit"></h3><div class="corpo" id="mCorpo"></div><div class="acoes" id="mAcoes"></div></div></div>
+<div id="print"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+/* ================= utilidades ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=2)=>Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fkg=n=>n>=1000?fmt(n/1000,2)+' t':Math.round(n)+' kg';
+const num=s=>{s=String(s??'').trim();if(!s)return 0;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const v=parseFloat(s);return isNaN(v)?0:v};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9,.]+/g,' ').trim();
+const LS={cat:'plenart_carga_catalogo_v1',frota:'plenart_carga_frota_v1',carga:'plenart_carga_atual_v1',rom:'plenart_romaneio_para_carga'};
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function modal(tit,html,acoes,larga){$('#modal .box').classList.toggle('larga',!!larga);$('#mTit').textContent=tit;$('#mCorpo').innerHTML=html;const a=$('#mAcoes');a.innerHTML='';
+  acoes.forEach(([txt,cls,fn])=>{const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=txt;b.onclick=()=>{if(fn&&fn()===false)return;$('#modal').hidden=true};a.appendChild(b)});$('#modal').hidden=false}
+
+/* ================= cadastro padrão (valores de referência, conferir) ================= */
+const PALETA=['#4f9cf0','#f0a63a','#58c07a','#e8584f','#a97bdc','#38b7c4','#d4b03c','#ef7fb0','#7a8cf5','#8fbf3f','#c0845a','#6fd3b0','#ff8a5b','#9aa8bf'];
+const GRUPOS={'Piso':'#c98b4a','Treliça':'#a9b6c8','Banheiro':'#3aa0d8','Octanorm':'#e9e3d3','Tenda':'#8b6fd6','Galpão':'#e0625c','Lastro':'#7d8590','Diversos':'#f0b429'};
+const pid=n=>'p_'+norm(n).toLowerCase().replace(/[^a-z0-9]+/g,'_');
+const perfilEm=(arr,id)=>arr.find(p=>p.id===id);
+function V(nome,chaves,grupo,C,L,A,peso,por,tara,o={}){return{id:o.id||pid(nome),nome,chaves,grupo,tipo:'caixa',C,L,A,secao:0,peso,por,tara,sobra:o.sobra||'',junto:o.junto||'',porAlvo:o.porAlvo||0,variante:o.variante||'',ehPalete:!!o.ehPalete,maxPilha:o.maxPilha??0,fam:o.fam||'',alt:!!o.alt,gira:o.gira!==false,cargaMax:o.cargaMax??(o.recebe===0?0:500),emCima:o.emCima!==0,ok:!!o.ok}}
+function B(nome,chaves,grupo,secao,kgm,por,o={}){return{id:o.id||pid(nome),nome,chaves,grupo,tipo:'longo',C:o.C||3,L:0,A:0,secao,peso:kgm,por,tara:0,sobra:'',junto:'',porAlvo:0,variante:'',ehPalete:false,maxPilha:o.maxPilha??0,fam:o.fam||'',alt:false,gira:o.gira!==false,cargaMax:o.cargaMax??400,emCima:true,ok:false}}
+/* treliça Q30 pelo desenho técnico: box truss 0,30 x 0,30 m, cada peça com o seu comprimento.
+   Cada medida tem duas formas de viajar: solta ou dentro do palete de treliça. */
+const Q30_MEDIDAS=[0.1,0.2,0.5,0.83,0.9,1,1.5,2,2.67,3,4,5];
+const Q30_KGM=4.2, Q30_POR_PALETE=12;
+const mTxt=m=>(m<1?m.toFixed(2):String(m)).replace('.',',');
+const idQ30=m=>'p_q30_'+String(m).replace('.','_');
+const idQ30P=m=>'p_q30pal_'+String(m).replace('.','_');
+/* nome padrão: TRELIÇA Q30 - 0,50 METRO / 1,5 METROS (menor ou igual a 1 no singular) */
+const nomeQ30=m=>'TRELIÇA Q30 - '+mTxt(m)+(m<=1?' METRO':' METROS');
+function TRELICAS_Q30(){const out=[];
+  Q30_MEDIDAS.forEach(m=>{const kg=+(Q30_KGM*m).toFixed(2);
+    out.push(V(nomeQ30(m),'TRELICA Q30 '+mTxt(m)+'M','Treliça',m,0.30,0.30,kg,1,0,{cargaMax:400,id:idQ30(m),variante:idQ30P(m)}));
+    out.push(V('Palete de treliça Q30 '+mTxt(m)+' m','','Treliça',+(m+0.2).toFixed(2),1.05,1.00,kg,Q30_POR_PALETE,28,{cargaMax:500,maxPilha:3,id:idQ30P(m),variante:idQ30(m),ehPalete:1}))});
+  out.push(V('Treliça Q30 curva 2,52 m','TRELICA Q30 CURVA','Treliça',2.52,1.06,0.30,10.6,1,0,{cargaMax:300,id:'p_q30_curva'}));
+  return out}
+/* acessórios do sistema Q30, medidas do desenho técnico */
+/* cubo, sleeve e sapata Q30 soltos: cada peça é um volume. Pesos são estimativa até conferir */
+function PECAS_Q30(){return[
+  V('TRELIÇA Q30 - CUBO','TRELICA Q30 CUBO','Treliça',0.30,0.30,0.30,6,1,0,{cargaMax:200,maxPilha:4,id:'p_q30n_cubo'}),
+  V('TRELIÇA Q30 - SLEEVE','TRELICA Q30 SLEEVE','Treliça',0.30,0.30,0.30,5,1,0,{cargaMax:200,maxPilha:4,id:'p_q30n_sleeve'}),
+  V('TRELIÇA Q30 - CUMEEIRA RETA','TRELICA Q30 CUMEEIRA RETA','Treliça',0.45,0.30,0.31,6,1,0,{cargaMax:200,maxPilha:4,id:'p_q30n_cumeeira_reta'}),
+  V('TRELIÇA Q30 - CUMEEIRA CURVA','TRELICA Q30 CUMEEIRA CURVA','Treliça',0.62,0.30,0.31,8,1,0,{cargaMax:200,maxPilha:4,id:'p_q30n_cumeeira_curva'}),
+  V('TRELIÇA Q30 - GRAU DE 15','TRELICA Q30 GRAU 15','Treliça',0.11,0.30,0.30,3,1,0,{cargaMax:200,maxPilha:5,id:'p_q30n_grau15'}),
+  V('TRELIÇA Q30 - PAU DE CARGA','TRELICA Q30 PAU CARGA','Treliça',0.45,0.25,0.168,6,1,0,{cargaMax:150,maxPilha:5,id:'p_q30n_pau_carga'}),
+  V('TRELIÇA Q30 - SAPATA','TRELICA Q30 SAPATA','Treliça',0.75,0.75,0.062,16,1,0,{cargaMax:400,maxPilha:12,id:'p_q30n_sapata'})]}
+function ACESSORIOS_Q30(){return[
+  V('Pilha de sapata Q30 0,75','SAPATA Q30','Treliça',0.75,0.75,0.72,16,12,0,{alt:1,cargaMax:400,id:'p_q30_sapata'}),
+  V('Pilha de cubo Q30','CUBO Q30','Treliça',0.30,0.30,1.08,6,4,0,{alt:1,cargaMax:200,maxPilha:3,id:'p_q30_cubo'}),
+  V('Pilha de sleeve Q30 0,50','SLEEVE Q30','Treliça',0.50,0.50,1.50,9,3,0,{alt:1,cargaMax:200,maxPilha:3,id:'p_q30_sleeve'}),
+  V('Pilha de canto Q30 0,34','CANTO Q30 0,34','Treliça',0.34,0.30,1.20,5,4,0,{alt:1,cargaMax:200,maxPilha:4,id:'p_q30_canto34'}),
+  V('Pilha de canto Q30 0,24','CANTO Q30 0,24','Treliça',0.24,0.30,1.20,4.5,4,0,{alt:1,cargaMax:200,maxPilha:4,id:'p_q30_canto24'}),
+  V('Pilha de cumieira Q30 0,45','CUMIEIRA Q30 0,45','Treliça',0.45,0.30,1.20,7,3,0,{alt:1,cargaMax:200,maxPilha:4,id:'p_q30_cum45'}),
+  V('Pilha de cumieira Q30 0,62','CUMIEIRA Q30 0,62','Treliça',0.62,0.30,1.20,8,3,0,{alt:1,cargaMax:200,maxPilha:4,id:'p_q30_cum62'})]}
+/* treliça Q50: box truss 0,50 x 0,50 m (tubos 2" x 1/8", liga 6351-T6). Nome padrão: TRELIÇA Q50 - 3 METROS.
+   Peso por metro ainda é estimativa: conferir com o catálogo e marcar ✓. */
+const Q50_MEDIDAS=[1,2,3,4,5], Q50_KGM=7;
+const nomeQ50=m=>'TRELIÇA Q50 - '+(m===1?'1 METRO':m+' METROS');
+function TRELICAS_Q50(){return Q50_MEDIDAS.map(m=>V(nomeQ50(m),'TRELICA Q50 '+m+'M','Treliça',m,0.50,0.50,+(Q50_KGM*m).toFixed(2),1,0,{cargaMax:600,id:'p_q50_'+m}))}
+/* cubo e sleeve Q50: 500 x 500 x 500 mm, cada peça é um volume */
+function ACESSORIOS_Q50(){return[
+  V('TRELIÇA Q50 - CUBO','CUBO Q50','Treliça',0.50,0.50,0.50,12,1,0,{cargaMax:200,maxPilha:4,id:'p_q50_cubo'}),
+  V('TRELIÇA Q50 - SLEEVE','SLEEVE Q50','Treliça',0.50,0.50,0.50,10,1,0,{cargaMax:200,maxPilha:4,id:'p_q50_sleeve'}),
+  V('TRELIÇA Q50 - CUBO REFORÇADO','TRELICA Q50 CUBO REFORCADO','Treliça',0.50,0.50,0.50,15,1,0,{cargaMax:200,maxPilha:4,id:'p_q50_cubo_ref'}),
+  V('TRELIÇA Q50 - CUMEEIRA','TRELICA Q50 CUMEEIRA','Treliça',0.62,0.50,0.51,14,1,0,{cargaMax:200,maxPilha:4,id:'p_q50_cumeeira'}),
+  V('TRELIÇA Q50 - GRAU DE 15','TRELICA Q50 GRAU 15','Treliça',0.18,0.50,0.50,5,1,0,{cargaMax:200,maxPilha:5,id:'p_q50_grau15'})]}
+function padrao(){return[
+  V('Palete de placa 1000x1000','PLACA PISO 1000X1000','Piso',1.00,1.00,1.55,10,70,12.2,{alt:1,recebe:0,emCima:0,ok:1,id:'p_palete_de_placa_1000x1000'}),
+  V('Palete de placa 1000x500','PLACA PISO 1000X500','Piso',1.00,1.00,1.55,6.3,140,12.2,{alt:1,recebe:0,emCima:0,ok:1,id:'p_palete_de_placa_1000x500'}),
+  V('Palete de placa 500x500','PLACA PISO 500X500','Piso',1.00,1.00,1.55,3.1,280,12.2,{alt:1,recebe:0,emCima:0,ok:1,id:'p_palete_de_placa_500x500'}),
+  V('Caçamba de travessa 250 un','TRAVESSA PISO 960MM','Piso',1.03,1.07,0.58,2,250,37,{maxPilha:2,cargaMax:650,sobra:'p_cacamba_travessa_100',ok:1,id:'p_palete_de_travessa_960mm'}),
+  V('Caçamba de travessa 100 un','','Piso',1.03,1.07,0.37,2,100,30,{maxPilha:2,cargaMax:650,ok:1,id:'p_cacamba_travessa_100'}),
+  V('Caçamba de travessa 0,5x0,5 (250 un)','TRAVESSA PISO 460MM','Piso',1.03,1.07,0.58,1.1,250,37,{maxPilha:2,cargaMax:650,ok:1,id:'p_palete_de_travessa_460mm'}),
+  V('Caixa de pé (24 un)','SUPORTE PISO','Piso',0.196,0.295,0.13,0.5,24,1.6,{maxPilha:5,fam:'caixa-piso',cargaMax:150,ok:1,id:'p_caixa_de_suporte_regulavel'}),
+  V('Caixa de pé com alongador (24 un)','ALONGADOR PISO','Piso',0.36,0.30,0.14,0.7,24,1.6,{maxPilha:5,fam:'caixa-piso',cargaMax:150,id:'p_caixa_de_alongador'}),
+  V('Caixa de trava de placa (70 un)','TRAVA PLACA','Piso',0.196,0.295,0.13,0.1,70,1.6,{maxPilha:5,fam:'caixa-piso',cargaMax:150,ok:1,id:'p_caixa_de_trava_de_placa'}),
+  V('Contentor de calço (3 sacos grandes)','CALCO PISO','Piso',1.12,1.13,1.16,0.8,306,61.5,{recebe:0,emCima:0,sobra:'p_saco_grande_de_calco',ok:1,id:'p_caixa_de_calco'}),
+  V('Saco grande de calço (102 un)','','Piso',1.20,0.90,0.40,0.8,102,0.5,{maxPilha:4,cargaMax:120,sobra:'p_saco_pequeno_de_calco',id:'p_saco_grande_de_calco'}),
+  V('Saco pequeno de calço (47 un)','','Piso',0.90,0.70,0.35,0.8,47,0.23,{maxPilha:4,cargaMax:80,id:'p_saco_pequeno_de_calco'}),
+  V('Pilha de guarda-corpo','GUARDA CORPO','Piso',1.00,1.00,0.99,5,30,0,{alt:1,cargaMax:200,ok:1,id:'p_pilha_de_guarda_corpo'}),
+  V('Gerador pequeno porte','GERADOR','Diversos',0.62,0.414,0.506,48.8,1,0,{recebe:0,emCima:0,ok:1,id:'p_gerador_pequeno'}),
+  V('Paleteira manual','PALETEIRA','Diversos',1.533,0.68,1.225,66,1,0,{recebe:0,emCima:0,ok:1,id:'p_paleteira_manual'}),
+  V('Alavanca de destravamento de piso','ALAVANCA DESTRAVAMENTO','Diversos',0.89,0.21,1.12,8,1,0,{cargaMax:50,id:'p_alavanca_destravamento'}),
+  V('Pilha de placa de piso tubular 2,50x0,60','PLACA PISO TUBULAR','Piso',2.50,0.60,0.60,15,30,0,{alt:1,cargaMax:600}),
+  V('Pilha de madeira de piso','MADEIRA PISO','Piso',2.20,1.10,0.55,25,30,0,{alt:1,cargaMax:800}),
+  V('Quadro de ferro para piso','ESTRUTURA FERRO PISO','Piso',2.00,1.00,0.10,35,1,0,{cargaMax:800}),
+  ...TRELICAS_Q30(),
+  ...PECAS_Q30(),
+  ...ACESSORIOS_Q30(),
+  B('Treliça Q30 (outras medidas)','TRELICA Q30','Treliça',0.30,Q30_KGM,1,{cargaMax:400,id:'p_trelica_q30'}),
+  ...TRELICAS_Q50(),
+  ...ACESSORIOS_Q50(),
+  B('Treliça Q50 (outras medidas)','TRELICA Q50','Treliça',0.50,Q50_KGM,1,{cargaMax:600,id:'p_trelica_q50'}),
+  B('Treliça Q76','TRELICA Q76','Treliça',0.76,12,1,{cargaMax:800}),
+  V('Caixa de grepo','GREPO','Treliça',0.50,0.30,0.25,0.5,50,1,{maxPilha:5,cargaMax:150}),
+  V('Banheiro químico standard','BANHEIRO QUIMICO','Banheiro',1.15,1.15,2.30,75,1,0,{recebe:0,emCima:0}),
+  V('Banheiro químico PNE','BANHEIRO QUIMICO PNE','Banheiro',1.60,1.60,2.30,120,1,0,{recebe:0,emCima:0}),
+  V('Pilha de painel TS 2,20x1,00','TS OCTANORM','Octanorm',2.25,1.05,0.40,8,20,0,{alt:1,cargaMax:300}),
+  V('Feixe de montante octanorm','MONTANTE OCTANORM','Octanorm',2.25,0.30,0.30,1.5,30,0,{cargaMax:200}),
+  V('Caixa de travessa Z400','Z400','Octanorm',1.00,0.40,0.40,0.6,50,2,{maxPilha:5,cargaMax:150}),
+  V('Caixa de peças octanorm','OCTANORM','Octanorm',0.80,0.60,0.60,1,30,3,{maxPilha:5,cargaMax:150}),
+  B('Feixe de barras de tenda','TENDA PIRAMIDAL','Tenda',0.06,2.5,20,{cargaMax:400}),
+  V('Caixa de peças de tenda','TENDA PIRAMIDAL','Tenda',0.60,0.60,0.50,5,10,2,{maxPilha:5,cargaMax:200}),
+  V('Saco de lona de tenda','LONA TENDA','Tenda',1.00,0.70,0.50,45,1,0,{cargaMax:150}),
+  V('Saco de lateral de tenda','LATERAL TENDA','Tenda',0.60,0.50,0.40,15,1,0,{cargaMax:100}),
+  B('Peça longa de galpão','GALPAO','Galpão',0.25,10,1,{cargaMax:800,C:6}),
+  V('Caixa de peças de galpão','GALPAO','Galpão',0.80,0.60,0.50,8,10,3,{maxPilha:5,cargaMax:200}),
+  V('Lona de galpão','LONA GALPAO','Galpão',1.20,0.80,0.80,120,1,0,{cargaMax:300}),
+  V('Galão de água 50L (vazio)','GALAO AGUA','Lastro',0.40,0.40,0.55,2.5,1,0,{cargaMax:30}),
+  V('Contrapeso de concreto 0,75','CONTRAPESO 0,75','Lastro',0.75,0.75,0.75,1000,1,0,{recebe:0,emCima:0}),
+  V('Contrapeso de concreto 0,50','CONTRAPESO 0,50','Lastro',0.50,0.50,0.50,300,1,0,{recebe:0,emCima:0}),
+  V('Caixa de chapa de alumínio 90x60','CHAPA ALUMINIO','Piso',0.40,0.30,0.20,0.05,200,1.5,{maxPilha:5,cargaMax:150,id:'p_caixa_chapa_alu'}),
+  V('Caixa de cintas e catracas','CINTA','Diversos',0.60,0.40,0.40,2.2,20,1,{maxPilha:5,cargaMax:150,id:'p_caixa_de_cintas'}),
+  V('Cinta com catraca (amarra o palete de piso)','','Diversos',0.60,0.40,0.40,2.2,20,1,{maxPilha:5,cargaMax:150,junto:'p_palete_de_placa_1000x1000',porAlvo:1,ok:1,id:'p_cinta_amarra_piso'}),
+  V('Volume diverso (caixa padrão)','','Diversos',0.60,0.40,0.40,10,1,0,{maxPilha:5,cargaMax:100})
+]}
+const FROTA_PADRAO=()=>[
+  {id:'f_fiorino',tipo:'Baú',nome:'Utilitário (Fiorino)',C:1.80,L:1.20,A:1.10,peso:650,exD:-0.5,exT:1.45,capD:0,capT:0,usar:false,qtd:0},
+  {id:'f_34',tipo:'Aberta',nome:'3/4 (VUC)',C:4.50,L:2.20,A:2.10,peso:3000,exD:-0.8,exT:3.40,capD:0,capT:0,usar:true,qtd:0},
+  {id:'f_toco',tipo:'Aberta',nome:'Toco',C:6.50,L:2.40,A:2.50,peso:6000,exD:-1.0,exT:4.90,capD:0,capT:0,usar:true,qtd:0},
+  {id:'f_truck',tipo:'Aberta',nome:'Truck',C:8.00,L:2.40,A:2.60,peso:12000,exD:-1.2,exT:6.10,capD:0,capT:0,usar:true,qtd:0},
+  {id:'f_carreta',tipo:'Aberta',nome:'Carreta',C:12.50,L:2.45,A:2.70,peso:27000,exD:0.6,exT:10.30,capD:0,capT:0,usar:true,qtd:0}];
+
+let CAT=lsGet(LS.cat,null)||padrao();
+/* identificadores que mudaram de nome entre versões */
+const DE_PARA=(()=>{const m={p_pilha_de_calco:'p_caixa_de_calco','p_pilha_de_calço':'p_caixa_de_calco',
+  p_caixa_de_suporte:'p_caixa_de_suporte_regulavel',p_cubo_q30:'p_q30_cubo',p_sapata_q30:'p_q30_sapata',
+  p_caixa_de_cintas_e_catracas:'p_caixa_de_cintas',p_cinta_com_catraca_amarra_o_palete:'p_cinta_amarra_piso'};
+  [0.5,1,1.5,2,2.5,3,4,5].forEach(x=>{m['p_trelica_q30_'+String(x).replace('.','_')+'_m']=idQ30(x)});
+  return m})();
+/* mantém o cadastro salvo em dia com os valores de referência.
+   Só mexe no que ainda não foi marcado como conferido (✓) — o que a equipe confere fica como está. */
+const CAT_VER=23;
+if(lsGet('plenart_carga_cat_ver',0)<CAT_VER){
+  const P=padrao(),pos=id=>P.findIndex(x=>x.id===id);
+  P.forEach(d=>{const i=CAT.findIndex(x=>x.id===d.id);
+    if(i<0){const ant=P[pos(d.id)-1],j=ant?CAT.findIndex(x=>x.id===ant.id):-1;CAT.splice(j>=0?j+1:CAT.length,0,d)}
+    else if(!CAT[i].ok)CAT[i]=Object.assign(d,{ok:d.ok});
+    else Object.keys(d).forEach(k=>{if(CAT[i][k]==null)CAT[i][k]=d[k]})});
+  /* campos novos em perfis criados pela equipe */
+  CAT.forEach(x=>{if(x.maxPilha==null)x.maxPilha=0;if(x.sobra==null)x.sobra='';if(x.junto==null)x.junto='';if(x.variante==null)x.variante='';if(x.ehPalete==null)x.ehPalete=false;if(x.fam==null)x.fam=''});
+  /* perfis que saíram de linha ou mudaram de identificador */
+  Object.keys(DE_PARA).forEach(id=>{const i=CAT.findIndex(x=>x.id===id);if(i<0)return;
+    const novo=CAT.find(x=>x.id===DE_PARA[id]);
+    if(CAT[i].ok&&novo&&!novo.ok){/* o que a equipe conferiu passa para o perfil novo */
+      ['C','L','A','peso','por','tara','cargaMax','maxPilha','secao'].forEach(k=>{if(CAT[i][k]!=null)novo[k]=CAT[i][k]});novo.ok=true}
+    CAT.splice(i,1)});
+  ['p_q30_2_5','p_q30pal_2_5','p_q30_2_77','p_q30pal_2_77'].forEach(id=>{const i=CAT.findIndex(x=>x.id===id);if(i>=0&&!CAT[i].ok)CAT.splice(i,1)});
+  ['p_pilha_de_calco','p_caixa_de_suporte','p_pilha_de_guarda_corpo_antiga'].forEach(id=>{
+    const i=CAT.findIndex(x=>x.id===id);if(i>=0&&!CAT[i].ok)CAT.splice(i,1)});
+  /* a caixa de trava é a mesma caixa do pé — medida dita pela equipe, vale sobre o que estava */
+  (()=>{const t=perfilEm(CAT,'p_caixa_de_trava_de_placa'),s=perfilEm(CAT,'p_caixa_de_suporte_regulavel');
+    if(t&&s){t.C=s.C;t.L=s.L;t.A=s.A;t.tara=s.tara;t.maxPilha=s.maxPilha;t.ok=true}
+    /* pé e trava são a mesma caixa: a pilha de 5 vale para o monte, não para cada tipo */
+    ['p_caixa_de_suporte_regulavel','p_caixa_de_alongador','p_caixa_de_trava_de_placa'].forEach(id=>{
+      const q=perfilEm(CAT,id);if(q&&!q.fam){q.fam='caixa-piso';if(!(q.maxPilha>0))q.maxPilha=5}})})();
+  lsSet(LS.cat,CAT);lsSet('plenart_carga_cat_ver',CAT_VER)}
+let FROTA=lsGet(LS.frota,null)||{padrao:FROTA_PADRAO(),propria:[]};
+(function(){const P=FROTA_PADRAO();let mud=false;
+  FROTA.padrao.forEach(v=>{const d=P.find(x=>x.id===v.id);if(d&&v.exD==null){v.exD=d.exD;v.exT=d.exT;v.capD=0;v.capT=0;mud=true}});
+  FROTA.propria.forEach(v=>{if(v.exD==null){v.exD=-1.0;v.exT=+(v.C*0.76).toFixed(2);v.capD=0;v.capT=0;mud=true}});
+  if(mud)lsSet(LS.frota,FROTA)})();
+let CARGA=lsGet(LS.carga,null)||{titulo:'',linhas:[]};
+/* perfis de calço antigos apontam para o contentor */
+
+CARGA.linhas.forEach(l=>{if(DE_PARA[l.perfil])l.perfil=DE_PARA[l.perfil];
+  if(l.perfil&&!CAT.some(x=>x.id===l.perfil)){const q=achaPerfil(l.nome);l.perfil=q?q.id:'';l.auto=!!q}});
+CARGA.linhas.forEach(l=>{if(l.perfil==='p_trelica_q30'||l.perfil==='p_trelica_q50'){const q=achaPerfil(l.nome);if(q&&q.id!==l.perfil){l.perfil=q.id;l.auto=true}}});lsSet(LS.carga,CARGA);
+let MODO='sugerir', RES=null, SEL=0;
+const salvarCat=()=>lsSet(LS.cat,CAT), salvarFrota=()=>lsSet(LS.frota,FROTA), salvarCarga=()=>lsSet(LS.carga,CARGA);
+const perfil=id=>CAT.find(p=>p.id===id);
+
+/* ================= reconhecimento do romaneio ================= */
+function parseLen(n){const m=n.match(/(\d+(?:[.,]\d+)?)\s*(?:METROS|METRO|MTS|MT|M)(?![A-Z0-9])/);if(!m)return 0;const v=num(m[1]);return v>0&&v<=13.5?v:0}
+function achaPerfil(nome){
+  const n=norm(nome),toks=n.split(' '),len=parseLen(n);let best=null,bs=0;
+  for(const p of CAT){if(!p.chaves)continue;const pt=norm(p.chaves).split(' ').filter(Boolean);if(!pt.length)continue;
+    if(p.tipo==='longo'&&!len)continue;
+    const plen=parseLen(pt.join(' '));let tk=pt;
+    if(plen){if(!len||Math.abs(plen-len)>0.001)continue;tk=pt.filter(t=>!parseLen(t))}
+    if(!tk.every(t=>toks.some(x=>x.startsWith(t))))continue;
+    const s=tk.length*10+(plen?5:0)+(p.tipo==='longo'?1:0)+tk.join('').length/1000;if(s>bs){bs=s;best=p}}
+  return best;
+}
+/* ---- leitura do texto colado ---- */
+const QUEBRA_LINHA=/\r\n|[\r\n\u2028\u2029\u0085\u000b\u000c]/;
+const UNID_SET=new Set(['UN','UND','UNID','UNIDADE','UNIDADES','PC','PCS','PECA','PECAS','ROLO','ROLOS','KIT','KITS','CJ','JG','M','MT','MTS','M2','M3','CX','SC','PAR','PARES']);
+const ehUnid=c=>UNID_SET.has(norm(c).replace(/[.,]+$/,''));
+const ehNumero=c=>/^\d+([.,]\d+)*$/.test(String(c).trim());
+const colunas=t=>t.split(/\t|;|\s{3,}/).map(s=>s.trim()).filter(Boolean);
+const UN_TXT='X|UN|UND|UNID|UNIDADES?|PC|PCS|PÇ|PÇS|PEÇAS?|PECAS?|CX|SC';
+/* numeração de linha (1, 2, 3...) não é quantidade: tira quando a lista toda vem numerada e cada linha ainda tem a quantidade no fim */
+function tiraSequencia(linhas){
+  const m=linhas.map(l=>l.match(/^(\d{1,4})[.)\-]?\s+(.+)$/));
+  const idx=[];m.forEach((x,i)=>{if(x)idx.push(i)});
+  if(idx.length<3)return linhas;
+  for(let k=1;k<idx.length;k++)if(+m[idx[k]][1]!==+m[idx[k-1]][1]+1)return linhas;
+  const temQtd=r=>{const c=colunas(r);return(c.length>1&&c.some(ehNumero))||new RegExp('\\s\\d+(?:[.,]\\d+)*\\s*(?:'+UN_TXT+')?$','i').test(r)};
+  if(!idx.every(i=>temQtd(m[i][2])))return linhas;
+  const out=linhas.slice();idx.forEach(i=>{out[i]=m[i][2]});return out}
+function escolheNome(cols,fixas){
+  let c=cols.filter(x=>!ehNumero(x)&&!ehUnid(x)&&(x.match(/[A-Za-zÀ-ú]/g)||[]).length>=2);
+  const sem=c.filter(x=>!fixas.has(norm(x)));if(sem.length)c=sem;
+  if(!c.length)return null;
+  const rec=c.filter(x=>achaPerfil(x));
+  return(rec.length?rec:c).slice().sort((a,b)=>b.length-a.length)[0]}
+function lerRomaneio(txt,ignoradas){
+  const out=[],sobra=Array.isArray(ignoradas)?ignoradas:[];
+  let linhas=String(txt||'').split(QUEBRA_LINHA).map(s=>s.trim()).filter(Boolean);
+  linhas=tiraSequencia(linhas);
+  const tabela=linhas.map(colunas);
+  /* coluna de texto igual em quase todas as linhas (evento, observação...) não é nome de item */
+  const multi=tabela.filter(c=>c.length>1&&c.some(ehNumero)),cont=new Map();
+  multi.forEach(c=>new Set(c.filter(x=>!ehNumero(x)).map(norm)).forEach(k=>cont.set(k,(cont.get(k)||0)+1)));
+  const fixas=new Set([...cont].filter(([k,n])=>n>=3&&n>=multi.length*0.7).map(([k])=>k));
+  let hdr=null;
+  linhas.forEach((t,li)=>{
+    const cols=tabela[li].slice();let nome=null,q=null;
+    if(cols.length>1){
+      const iq=cols.findIndex(c=>/^(QTD|QTDE|QUANT|QUANTIDADE)\.?$/.test(norm(c)));
+      if(iq>=0&&!cols.some(ehNumero)){
+        const iN=cols.findIndex(c=>/^(ITEM|ITENS|DESCRICAO|PRODUTO|MATERIAL|NOME|EQUIPAMENTO)/.test(norm(c)));
+        hdr={n:cols.length,iq,iN};return}
+      if(hdr&&cols.length===hdr.n&&ehNumero(cols[hdr.iq])){
+        q=qtdNum(cols[hdr.iq]);
+        nome=(hdr.iN>=0&&hdr.iN!==hdr.iq&&!ehNumero(cols[hdr.iN]))?cols[hdr.iN]:escolheNome(cols.filter((c,i)=>i!==hdr.iq),fixas)}
+      else{
+        for(let i=cols.length-1;i>=0;i--){if(ehNumero(cols[i])){q=qtdNum(cols[i]);cols.splice(i,1);break}}
+        if(q!=null)nome=escolheNome(cols,fixas)}
+    }
+    if(q==null||!nome){
+      q=null;nome=null;
+      let m=t.match(new RegExp('^(\\d+(?:[.,]\\d+)*)\\s*(?:'+UN_TXT+')?\\s*[-–:]?\\s+(.+)$','i'));
+      if(m){q=qtdNum(m[1]);nome=m[2]}
+      else{m=t.match(new RegExp('^(.+?)\\s*[-–:=xX]?\\s+(\\d+(?:[.,]\\d+)*)\\s*(?:'+UN_TXT+')?$','i'));
+        if(m){nome=m[1].replace(/[\s\-–:=]+$/,'');q=qtdNum(m[2])}}}
+    if(!nome||!(q>0)||/^total/i.test(nome)){
+      if(!/^(total|romaneio|item|itens|qtd|qtde|quantidade|descri|p[aá]g)/i.test(t))sobra.push(t);return}
+    out.push({nome:nome.trim(),qtd:q});
+  });
+  return out;
+}
+function addItens(lista){
+  let novos=0;
+  for(const it of lista){const k=norm(it.nome);const ex=CARGA.linhas.find(l=>norm(l.nome)===k);
+    if(ex){ex.qtd+=it.qtd;continue}
+    const p=achaPerfil(it.nome);CARGA.linhas.push({id:uid(),nome:it.nome,qtd:it.qtd,perfil:p?p.id:'',auto:!!p,ordem:1});novos++}
+  ajustaCintas();salvarCarga();renderCarga();return novos;
+}
+
+/* ================= volumes ================= */
+function volumesDaLinha(l){const p=perfil(l.perfil),q=Math.ceil(num(l.qtd));if(!p||!(q>0))return[];
+  const por=Math.max(1,Math.round(p.por||1)),nv=Math.ceil(q/por),out=[];
+  for(let i=0;i<nv;i++){const n=Math.min(por,q-i*por);let pp=p;
+    if(p.sobra&&n<por){const s=perfil(p.sobra);if(s&&n<=Math.max(1,Math.round(s.por||1)))pp=s}
+    out.push({p:pp,n})}
+  return out}
+function medidasVolume(p,n,len0){const por=Math.max(1,Math.round(p.por||1));
+  if(p.tipo==='longo'){const len=len0||p.C||3,k=Math.ceil(Math.sqrt(n)),s=+(k*p.secao).toFixed(3);
+    return{c:+len,l:s,a:s,peso:n*p.peso*len+(p.tara||0)}}
+  return{c:+p.C,l:+p.L,a:p.alt?Math.max(0.05,+(p.A*n/por).toFixed(3)):+p.A,peso:(p.tara||0)+n*p.peso}}
+function expandir(){
+  const bx=[],aces=[];
+  for(const l of CARGA.linhas){const len0=parseLen(norm(l.nome)),p0=perfil(l.perfil),q0=Math.ceil(num(l.qtd));
+    if(p0&&p0.junto&&q0>0){aces.push({alvo:p0.junto,nome:p0.nome,qtd:q0,peso:q0*(+p0.peso||0)});continue}
+    for(const v of volumesDaLinha(l)){const p=v.p,d=medidasVolume(p,v.n,len0);
+      bx.push({pid:p.id,nome:p.nome,origem:l.nome,grupo:p.grupo,cor:'#f0b429',c:d.c,l:d.l,a:d.a,peso:d.peso,n:v.n,gira:!!p.gira,cargaMax:+p.cargaMax||0,maxPilha:+p.maxPilha||0,fam:p.fam||'',emCima:!!p.emCima,ordem:+l.ordem||1})}}
+  /* o que vai amarrado: soma o peso no volume que ele acompanha */
+  for(const a of aces){const alvos=bx.filter(b=>b.pid===a.alvo);
+    if(!alvos.length){/* o volume dono não está nessa carga: vai solto */
+      const p=CAT.find(x=>x.junto===a.alvo&&x.nome===a.nome)||CAT.find(x=>x.nome===a.nome);
+      if(!p)continue;const por=Math.max(1,Math.round(p.por||1)),nv=Math.ceil(a.qtd/por);
+      for(let i=0;i<nv;i++){const n=Math.min(por,a.qtd-i*por);
+        bx.push({pid:p.id,nome:p.nome,origem:a.nome,grupo:p.grupo,cor:'#f0b429',c:+p.C,l:+p.L,a:+p.A,peso:(p.tara||0)+n*p.peso,n,gira:!!p.gira,cargaMax:+p.cargaMax||0,maxPilha:+p.maxPilha||0,fam:p.fam||'',emCima:!!p.emCima,ordem:1})}
+      continue}
+    const porU=a.peso/alvos.length;
+    alvos.forEach(b=>{b.peso=+(b.peso+porU).toFixed(3);b.cintas=(b.cintas||0)+a.qtd/alvos.length;
+      b.acess=(b.acess||[]).concat(a.nome)})}
+  const mapa=new Map();[...new Set(bx.map(b=>b.pid))].sort().forEach((id,i)=>mapa.set(id,PALETA[i%PALETA.length]));
+  bx.forEach(b=>b.cor=mapa.get(b.pid));
+  return bx;
+}
+function ordenar(bx){return bx.slice().sort((p,q)=>q.ordem-p.ordem||(p.emCima-q.emCima)||(q.c*q.l*q.a-p.c*p.l*p.a)||(q.peso-p.peso))}
+/* alterna os tipos de volume em fileiras: se um tipo pesado entrar todo de uma vez,
+   ele fica concentrado num trecho só da carroceria e sobrecarrega um eixo */
+function intercalar(bx,V){
+  const grupos=new Map();
+  for(const b of bx){const k=String(b.ordem);if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(b)}
+  const out=[];
+  for(const lista of grupos.values()){
+    const tipos=new Map();
+    for(const b of lista){if(!tipos.has(b.pid))tipos.set(b.pid,[]);tipos.get(b.pid).push(b)}
+    if(tipos.size<2){out.push(...lista);continue}
+    const arrs=[...tipos.values()].sort((a,b)=>(a[0].emCima?1:0)-(b[0].emCima?1:0));
+    /* quantas fileiras cabem ao longo da carroceria: cada tipo entra dividido nesse tanto de vezes */
+    const R=Math.max(3,Math.round(V.C/1.2));
+    const filas=arrs.map(arr=>({arr,i:0,k:Math.max(1,Math.ceil(arr.length/R))}));
+    let posto=0;
+    while(posto<lista.length){let algum=false;
+      for(const f of filas){if(f.i>=f.arr.length)continue;
+        const n=Math.min(f.k,f.arr.length-f.i);
+        for(let j=0;j<n;j++)out.push(f.arr[f.i+j]);
+        f.i+=n;posto+=n;algum=true}
+      if(!algum)break}
+  }
+  return out;
+}
+
+/* ================= arrumação 3D (pontos extremos + apoio + peso em cima) ================= */
+/* dois volumes contam na mesma pilha quando são do mesmo tipo ou da mesma família */
+const mesmoMonte=(a,b)=>a.pid===b.pid||(!!a.fam&&a.fam===b.fam);
+let CHAO=true;  /* true = forra o piso antes de empilhar; false = jeito antigo (usado só se o novo não couber tudo) */
+function pack(boxes,V){
+  const E=1e-6,placed=[],left=[],failed=new Set();let pts=[],seen=new Set(),peso=0;
+  for(let x=0;x<V.C-0.3;x+=Math.min(1,V.C/12)){const xr=+x.toFixed(3);[0,+(V.L/2).toFixed(3)].forEach(y=>{const k=xr+'|'+y+'|0';if(!seen.has(k)){seen.add(k);pts.push({x:xr,y,z:0})}})}
+  /* zonas de 1 m ao longo da carroceria: evitam que o peso fique todo num trecho só (e num eixo só) */
+  const NZ=Math.max(3,Math.round(V.C)),zw=V.C/NZ,dens=new Float64Array(NZ);
+  const alvo=Math.min(boxes.reduce((s,b)=>s+b.peso,0),V.peso),limZ=Math.max(1,alvo/NZ*1.35);
+  const zonas=(x,c)=>{const i0=Math.max(0,Math.floor((x+1e-9)/zw)),i1=Math.min(NZ-1,Math.ceil((x+c-1e-9)/zw)-1);return[i0,Math.max(i0,i1)]};
+  const penal=(x,c,pz)=>{const z=zonas(x,c),n=z[1]-z[0]+1,ad=pz/n;let s=0;
+    for(let i=z[0];i<=z[1];i++){const ex=dens[i]+ad-limZ;if(ex>0)s+=ex/limZ}return s};
+  const marca=(x,c,pz)=>{const z=zonas(x,c),n=z[1]-z[0]+1,ad=pz/n;for(let i=z[0];i<=z[1];i++)dens[i]+=ad};
+  const add=(x,y,z)=>{if(x>V.C-0.04||y>V.L-0.04||z>V.A-0.04)return;const k=x.toFixed(3)+'|'+y.toFixed(3)+'|'+z.toFixed(3);if(seen.has(k))return;seen.add(k);pts.push({x,y,z})};
+  function cabe(p,c,l,a,b){
+    if(p.x+c>V.C+E||p.y+l>V.L+E||p.z+a>V.A+E)return null;
+    if(p.z>E&&!b.emCima)return null;
+    for(const q of placed){if(p.x<q.x+q.c-E&&p.x+c>q.x+E&&p.y<q.y+q.l-E&&p.y+l>q.y+E&&p.z<q.z+q.a-E&&p.z+a>q.z+E)return null}
+    if(p.z<=E)return[];
+    let area=0;const sup=[];
+    for(const q of placed){if(Math.abs(q.z+q.a-p.z)>1e-4)continue;
+      const ox=Math.min(p.x+c,q.x+q.c)-Math.max(p.x,q.x),oy=Math.min(p.y+l,q.y+q.l)-Math.max(p.y,q.y);
+      if(ox>E&&oy>E){if(q.cargaMax<=0)return null;area+=ox*oy;sup.push([q,ox*oy])}}
+    if(area<0.75*c*l-E)return null;
+    for(const [q,ar] of sup){if(q.carga+b.peso*ar/area>q.cargaMax+E)return null}
+    if(b.maxPilha>0){/* quantos volumes do mesmo monte já estão empilhados embaixo deste ponto */
+      let n=1,z=p.z,guard=0,lim=b.maxPilha;
+      while(z>E&&guard++<30){let ab=null;
+        for(const q of placed){if(Math.abs(q.z+q.a-z)>1.5e-3)continue;
+          const ox=Math.min(p.x+c,q.x+q.c)-Math.max(p.x,q.x),oy=Math.min(p.y+l,q.y+q.l)-Math.max(p.y,q.y);
+          if(ox>E&&oy>E){ab=q;break}}
+        if(!ab||!mesmoMonte(ab,b))break;n++;if(ab.maxPilha>0)lim=Math.min(lim,ab.maxPilha);z=ab.z}
+      if(n>lim)return null}
+    return sup.map(s=>[s[0],s[1]/area]);
+  }
+  for(const b of boxes){
+    const sig=b.pid+'|'+b.c+'|'+b.l+'|'+b.a+'|'+b.peso.toFixed(1);
+    if(peso+b.peso>V.peso+E||failed.has(sig)){left.push(b);continue}
+    const ors=[[b.c,b.l]];if(b.gira&&Math.abs(b.c-b.l)>E)ors.push([b.l,b.c]);
+    /* primeiro forra o piso da carroceria; só sobe (empilha) quando não cabe mais nada no chão */
+    pts.sort((p,q)=>(CHAO?((p.z>E)-(q.z>E)):0)||p.x-q.x||p.z-q.z||p.y-q.y);
+    /* entre os primeiros pontos onde cabe, fica no que deixa o peso melhor espalhado */
+    let got=null,melhor=Infinity,vistos=0;
+    for(const p of pts){
+      let bo=null,bs=null;
+      for(const [c,l] of ors){const s=cabe(p,c,l,b.a,b);if(s&&(!bo||c<bo[0])){bo=[c,l];bs=s}}
+      if(!bo)continue;
+      const custo=p.x+bo[0]*0.002+penal(p.x,bo[0],b.peso)*V.C*1.2+(CHAO&&p.z>E?V.C*50+p.z*V.C:0);
+      if(custo<melhor-1e-9){melhor=custo;got={p,c:bo[0],l:bo[1],sup:bs}}
+      if(++vistos>=16)break;
+    }
+    if(!got){failed.add(sig);left.push(b);continue}
+    const {p,c,l}=got;for(const [q,f] of got.sup)q.carga+=b.peso*f;
+    const o=Object.assign({},b,{x:p.x,y:p.y,z:p.z,c,l,carga:0,seq:placed.length+1});placed.push(o);peso+=b.peso;marca(p.x,c,b.peso);
+    pts=pts.filter(t=>!(t.x>=o.x-E&&t.x<o.x+c-E&&t.y>=o.y-E&&t.y<o.y+l-E&&t.z>=o.z-E&&t.z<o.z+o.a-E));
+    add(p.x+c,p.y,p.z);add(p.x,p.y+l,p.z);add(p.x,p.y,p.z+o.a);
+    if(p.z>E){add(p.x+c,p.y,0);add(p.x,p.y+l,0)}
+    add(p.x+c,0,p.z);
+  }
+  return{V,placed,left,peso};
+}
+/* peso da carga metro a metro e quanto dela cai em cada eixo */
+function perfilPeso(r,N){const V=r.V,w=V.C/N,a=new Float64Array(N);
+  r.placed.forEach(b=>{const i0=Math.max(0,Math.floor((b.x+1e-9)/w)),i1=Math.max(i0,Math.min(N-1,Math.ceil((b.x+b.c-1e-9)/w)-1)),n=i1-i0+1;
+    for(let i=i0;i<=i1;i++)a[i]+=b.peso/n});
+  return a}
+function eixoD(V){return V.exD!=null&&V.exD!==''?+V.exD:(/carreta/i.test(V.nome)?0.6:-1.0)}
+function eixoT(V){return V.exT!=null&&V.exT!==''?+V.exT:(/carreta/i.test(V.nome)?V.C-2.2:V.C*0.76)}
+function eixos(r){const V=r.V,xd=eixoD(V),xt=eixoT(V);if(!(xt>xd+0.5)||!r.placed.length)return null;
+  const P=r.peso,cg=r.st.cg,Rt=P*(cg-xd)/(xt-xd),Rd=P-Rt;
+  return{xd,xt,Rd,Rt,pD:P?Rd/P*100:0,pT:P?Rt/P*100:0,capD:+V.capD||0,capT:+V.capT||0}}
+function stats(r){const V=r.V;let vol=0,piso=0,xmax=0,mx=0;
+  for(const b of r.placed){vol+=b.c*b.l*b.a;if(b.z<1e-6)piso+=b.c*b.l;xmax=Math.max(xmax,b.x+b.c);mx+=b.peso*(b.x+b.c/2)}
+  return{vol:vol/(V.C*V.L*V.A)*100,peso:r.peso/V.peso*100,piso:piso/(V.C*V.L)*100,lin:xmax,cg:r.peso?mx/r.peso:0,m3:vol}}
+/* a carga inteira desliza na carroceria até o peso se repartir bem entre os eixos */
+function fracAlvo(V){const cD=+V.capD||0,cT=+V.capT||0;
+  return(cD>0&&cT>0)?Math.min(0.5,Math.max(0.15,cD/(cD+cT))):0.35}
+function centrar(r){const V=r.V;if(!r.placed.length)return;
+  const xd=eixoD(V),xt=eixoT(V);if(!(xt>xd+0.5))return;
+  let lin=0,x0=Infinity;r.placed.forEach(b=>{lin=Math.max(lin,b.x+b.c);x0=Math.min(x0,b.x)});
+  const folga=V.C-lin;if(folga<=0.02)return;
+  const frac=fracAlvo(V);
+  let mx=0,p=0;r.placed.forEach(b=>{p+=b.peso;mx+=b.peso*(b.x+b.c/2)});
+  const cg=p?mx/p:0,d=Math.max(0,Math.min(folga,(xt-frac*(xt-xd))-cg));
+  if(d>0.02)r.placed.forEach(b=>b.x=+(b.x+d).toFixed(4));
+}
+/* nota de uma arrumação: primeiro o quanto coube, depois o equilíbrio dos eixos e a concentração */
+function avaliaPack(r){
+  centrar(r);r.st=stats(r);
+  const e=eixos(r),N=Math.max(4,Math.round(r.V.C)),pf=perfilPeso(r,N);
+  let u=0;pf.forEach(v=>{if(v>1)u++});
+  const med=r.peso/(u||N),pico=med>0?Math.max(...pf)/med:1;
+  r.desvio=e?Math.abs(e.pD-fracAlvo(r.V)*100):0;r.pico=pico;
+  r.alt=r.placed.reduce((m,b)=>Math.max(m,b.z+b.a),0);
+  /* quanto cabe vem primeiro; depois equilíbrio dos eixos, e o piso bem aproveitado (carga baixa) */
+  r.nota=r.placed.length*10000-r.desvio*25-pico*40+r.st.piso*20-r.alt*150;
+  return r}
+function melhorPack(lista,V){
+  const tenta=()=>{const a=avaliaPack(pack(lista,V));
+    if(lista.length<2)return a;
+    const b=avaliaPack(pack(intercalar(lista,V),V));
+    return b.nota>a.nota?b:a};
+  CHAO=true;let r=tenta();
+  /* se forrando o piso primeiro não coube tudo, tenta o jeito antigo e fica com o que levou mais */
+  if(r.left.length){CHAO=false;const r2=tenta();CHAO=true;if(r2.nota>r.nota)r=r2}
+  return r}
+function veiculosAtivos(){const a=[];FROTA.propria.forEach(v=>a.push(Object.assign({prop:true},v)));FROTA.padrao.forEach(v=>a.push(Object.assign({prop:false},v)));return a}
+function simular(){
+  const bx0=ordenar(expandir());
+  if(!bx0.length){RES={erro:'Nenhum volume na carga. Volte na aba Carga e cole o romaneio ou escolha o tipo de volume dos itens pendentes.'};return}
+  if(bx0.length>2500){RES={erro:'Carga com '+bx0.length+' volumes, acima do limite de 2.500 da simulação. Confira as "peças por volume" no cadastro.'};return}
+  const vs=veiculosAtivos(),out=[];let rest=bx0;
+  if(MODO==='sugerir'){
+    const tipos=vs.filter(v=>v.usar).sort((a,b)=>a.C*a.L*a.A-b.C*b.L*b.A);
+    if(!tipos.length){RES={erro:'Marque pelo menos um tipo de caminhão.'};return}
+    const maior=tipos.reduce((m,v)=>v.C*v.L*v.A*1e6+v.peso>m.C*m.L*m.A*1e6+m.peso?v:m);
+    let guard=0;
+    while(rest.length&&guard++<20){let fit=null,fitRuim=null;
+      /* um caminhão que leva tudo mas joga o peso quase todo num eixo não serve:
+         tenta o próximo tamanho antes de aceitar */
+      for(const t of tipos){const r=melhorPack(rest,t);
+        if(r.left.length)continue;
+        if(r.desvio<=22){fit=r;break}
+        if(!fitRuim||r.desvio<fitRuim.desvio)fitRuim=r}
+      if(!fit&&fitRuim)fit=fitRuim;
+      if(fit){out.push(fit);rest=[];break}
+      const r=melhorPack(rest,maior);if(!r.placed.length)break;out.push(r);rest=ordenar(r.left)}
+  }else{
+    const lista=[];vs.forEach(v=>{for(let i=0;i<(+v.qtd||0);i++)lista.push(v)});
+    if(!lista.length){RES={erro:'No modo "Eu escolho", coloque a quantidade de cada caminhão que vai usar.'};return}
+    for(const v of lista){if(!rest.length)break;const r=melhorPack(rest,v);out.push(r);rest=ordenar(r.left)}
+  }
+  out.forEach(r=>{if(!r.st)r.st=stats(r)});
+  RES={trucks:out,left:rest,total:bx0.length};SEL=0;
+}
+
+/* ================= render: carga ================= */
+function optsPerfil(sel){let h='<option value="">— escolher —</option>';
+  Object.keys(GRUPOS).forEach(g=>{const ps=CAT.filter(p=>p.grupo===g);if(!ps.length)return;
+    h+='<optgroup label="'+esc(g)+'">'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===sel?' selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</optgroup>'});
+  return h}
+function infoLinha(l){const p0=perfil(l.perfil),q0=Math.ceil(num(l.qtd));
+  if(p0&&p0.junto)return{nv:0,peso:q0*(+p0.peso||0),m3:0,junto:p0.junto};
+  const vs=volumesDaLinha(l);if(!vs.length)return{nv:0,peso:0,m3:0};
+  const len0=parseLen(norm(l.nome));let peso=0,m3=0;
+  for(const v of vs){const d=medidasVolume(v.p,v.n,len0);peso+=d.peso;m3+=d.c*d.l*d.a}
+  return{nv:vs.length,peso,m3}}
+function renderCarga(){
+  $('#titulo').value=CARGA.titulo||'';
+  const tb=$('#tbCarga');
+  if(!CARGA.linhas.length){tb.innerHTML='<tr><td colspan="7" class="vazio">Nenhum item ainda. Cole o romaneio acima e clique em <b>Ler romaneio</b>.</td></tr>';$('#totCarga').innerHTML='';return}
+  let tv=0,tp=0,tm=0,pend=0;
+  tb.innerHTML=CARGA.linhas.map(l=>{const p=perfil(l.perfil),i=infoLinha(l);tv+=i.nv;tp+=i.peso;tm+=i.m3;if(!p)pend++;
+    const len=p&&p.tipo==='longo'?(parseLen(norm(l.nome))||p.C):0;
+    return'<tr class="'+(p?'':'pend')+'" data-id="'+l.id+'"><td>'+esc(l.nome)+(len?' <span class="nota">('+fmt(len)+' m)</span>':'')+'</td>'+
+    '<td class="n"><input type="number" min="0" step="1" data-f="qtd" value="'+esc(l.qtd)+'"></td>'+
+    '<td><select data-f="perfil">'+optsPerfil(l.perfil)+'</select> '+(p?(l.auto?'<span class="tag auto">AUTO</span>':''):'<span class="tag esc">ESCOLHER</span>')+(p&&!p.ok?' <span class="tag est" title="Medidas e peso ainda estimados no cadastro">ESTIMADO</span>':'')+'</td>'+
+    '<td class="n">'+(i.junto?'<span class="nota">amarrado</span>':i.nv)+'</td><td class="n">'+fkg(i.peso)+'</td>'+
+    '<td><select data-f="ordem">'+[1,2,3,4,5].map(o=>'<option'+(o==l.ordem?' selected':'')+'>'+o+'</option>').join('')+'</select></td>'+
+    '<td><button class="ico" data-del title="Remover"><i class="fa-solid fa-xmark"></i></button></td></tr>'}).join('');
+  $('#totCarga').innerHTML='<div><b>'+CARGA.linhas.length+'</b><span>itens</span></div><div><b>'+tv+'</b><span>volumes</span></div><div><b>'+fkg(tp)+'</b><span>peso total</span></div><div><b>'+fmt(tm)+' m³</b><span>volume ocupado</span></div>'+(pend?'<div><b style="color:var(--laranja)">'+pend+'</b><span>sem tipo de volume</span></div>':'');
+}
+$('#tbCarga').addEventListener('change',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const l=CARGA.linhas.find(x=>x.id===tr.dataset.id);const f=e.target.dataset.f;if(!l||!f)return;
+  if(f==='qtd')l.qtd=num(e.target.value);if(f==='ordem')l.ordem=+e.target.value;if(f==='perfil'){l.perfil=e.target.value;l.auto=false}
+  salvarCarga();renderCarga()});
+$('#tbCarga').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const tr=e.target.closest('tr');CARGA.linhas=CARGA.linhas.filter(x=>x.id!==tr.dataset.id);salvarCarga();renderCarga()});
+$('#titulo').addEventListener('input',e=>{CARGA.titulo=e.target.value;salvarCarga()});
+$('#bLer').onclick=()=>{const ign=[];const it=lerRomaneio($('#txtRom').value,ign);if(!it.length){toast('Não achei itens com quantidade nesse texto.');return}
+  const emb=it.filter(i=>ehEmbalagem(i.nome)).length;const n=addItens(it.filter(i=>!ehEmbalagem(i.nome)));
+  /* o que não deu para entender fica na caixa, em vez de sumir */
+  $('#txtRom').value=ign.join('\n');
+  const pend=CARGA.linhas.filter(l=>!perfil(l.perfil)).length;
+  toast(it.length+' linhas lidas'+(emb?' · '+emb+' de palete/caixa ignoradas (o simulador calcula pelas peças)':'')+(pend?' · '+pend+' para escolher o tipo de volume':'')+(ign.length?' · '+ign.length+' linha(s) sem quantidade ficaram na caixa':''))};
+$('#bAdd').onclick=()=>modal('Adicionar item','<label class="nota">Nome do item</label><input id="mNome" style="width:100%;margin:4px 0 10px" placeholder="Ex.: TRELIÇA Q30 2M"><label class="nota">Quantidade</label><input id="mQtd" type="number" min="1" value="1" style="width:100%;margin-top:4px">',
+  [['Cancelar','lin'],['Adicionar','lar',()=>{const n=$('#mNome').value.trim(),q=num($('#mQtd').value);if(!n||!(q>0)){toast('Preencha nome e quantidade.');return false}addItens([{nome:n,qtd:q}])}]]);
+/* treliça pode viajar solta ou dentro do palete: troca tudo de uma vez */
+$('#bPalTrel').onclick=()=>{
+  const linhas=CARGA.linhas.filter(l=>{const p=perfil(l.perfil);return p&&p.variante&&perfil(p.variante)});
+  if(!linhas.length){toast('Nenhuma treliça na carga para trocar.');return}
+  const emPal=linhas.filter(l=>perfil(l.perfil).ehPalete).length;
+  const paraPalete=emPal<linhas.length/2;let n=0;
+  linhas.forEach(l=>{const v=perfil(perfil(l.perfil).variante);
+    if(v&&!!v.ehPalete===paraPalete){l.perfil=v.id;n++}});
+  if(!n){toast('Já está assim.');return}
+  salvarCarga();renderCarga();RES=null;toast(n+' treliça(s) agora '+(paraPalete?'em palete':'soltas')+' — simule de novo')};
+/* a cinta amarra o palete de piso; sem palete de piso na carga ela vira caixa */
+function ajustaCintas(){let mud=false;
+  const temPalete=CARGA.linhas.some(l=>l.perfil==='p_palete_de_placa_1000x1000');
+  CARGA.linhas.forEach(l=>{if(!l.auto)return;
+    if(temPalete&&l.perfil==='p_caixa_de_cintas'&&perfil('p_cinta_amarra_piso')){l.perfil='p_cinta_amarra_piso';mud=true}
+    else if(!temPalete&&l.perfil==='p_cinta_amarra_piso'&&perfil('p_caixa_de_cintas')){l.perfil='p_caixa_de_cintas';mud=true}});
+  return mud}
+$('#bLimpar').onclick=()=>modal('Limpar carga','Remover todos os itens desta carga?',[['Cancelar','lin'],['Limpar','ver',()=>{CARGA={titulo:'',linhas:[]};RES=null;salvarCarga();renderCarga()}]]);
+$('#bIrSim').onclick=()=>{aba('sim');simular();renderSim()};
+/* ---------- anexar PDF / TXT ---------- */
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const carregaScript=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('script'));document.head.appendChild(s)});
+async function pdfLib(){if(!window.pdfjsLib)await carregaScript(PDFJS+'pdf.min.js');if(!window.pdfjsWorker)await carregaScript(PDFJS+'pdf.worker.min.js');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';return window.pdfjsLib}
+/* junta os pedaços de texto do PDF em linhas (mesma altura) e separa colunas por TAB quando o espaço entre eles é grande */
+function montarLinhas(items){const rows=[];
+  items.filter(i=>String(i.str).trim()).sort((a,b)=>b.y-a.y||a.x-b.x).forEach(i=>{let r=rows.find(r=>Math.abs(r.y-i.y)<3);if(!r){r={y:i.y,it:[]};rows.push(r)}r.it.push(i)});
+  rows.sort((a,b)=>b.y-a.y);
+  return rows.map(r=>{r.it.sort((a,b)=>a.x-b.x);let s='',fim=null;
+    for(const i of r.it){if(fim!==null){const gap=i.x-fim;s+=gap>6?'\t':(gap>0.8&&!/\s$/.test(s)&&!/^\s/.test(i.str))?' ':''}s+=i.str;fim=i.x+(i.w||0)}
+    return s.replace(/[ ]{2,}/g,' ').trim()})}
+/* lê o PDF como TABELA: acha a coluna QTD pelo cabeçalho, junta nome quebrado em 2 linhas */
+const ehNum=s=>/^\d+([.,]\d+)*$/.test(String(s).trim());
+function qtdNum(s){s=String(s).trim();if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const v=parseFloat(s);return isNaN(v)?0:v}
+function tabelaDaPagina(items,col){
+  const it=items.filter(i=>String(i.str).trim());
+  const q=it.find(i=>/^(QTD|QTDE|QTD\.|QUANT\.?|QUANTIDADE)$/i.test(i.str.trim()));
+  if(q){const hdr=it.filter(i=>Math.abs(i.y-q.y)<8&&i!==q);
+    const dir=hdr.filter(i=>i.x>q.x+1).sort((a,b)=>a.x-b.x)[0];
+    const ih=it.find(i=>Math.abs(i.y-q.y)<8&&/^(ITEM|ITENS|DESCRI[CÇ][AÃ]O|PRODUTO|MATERIAL)/i.test(i.str.trim()));
+    const aposItem=ih?hdr.concat([q]).filter(i=>i.x>ih.x+1).sort((a,b)=>a.x-b.x)[0]:null;
+    col={qL:q.x-40,qR:dir?dir.x-1:q.x+90,nL:ih?ih.x-10:-1e9,nR:aposItem?aposItem.x-1:q.x-40,topo:Math.max(q.y,...hdr.map(i=>i.y))}}
+  if(!col)return{col:null,linhas:[]};
+  const abaixo=it.filter(i=>q?i.y<col.topo-12:true);
+  const anc=abaixo.filter(i=>ehNum(i.str)&&i.x>=col.qL&&i.x+(i.w||0)<=col.qR+2).sort((a,b)=>b.y-a.y);
+  if(!anc.length)return{col,linhas:[]};
+  const gaps=anc.slice(1).map((a,k)=>anc[k].y-a.y).sort((a,b)=>a-b);const med=gaps.length?gaps[Math.floor(gaps.length/2)]:30;
+  const lim=Math.max(10,Math.min(24,med*0.7));
+  const nomes=anc.map(()=>[]);
+  abaixo.filter(i=>i.x>=col.nL&&i.x<col.nR&&!anc.includes(i)).forEach(i=>{let b=-1,bd=1e9;anc.forEach((a,k)=>{const d=Math.abs(a.y-i.y);if(d<bd){bd=d;b=k}});if(b>=0&&bd<=lim)nomes[b].push(i)});
+  const linhas=anc.map((a,k)=>({nome:nomes[k].sort((p,q)=>q.y-p.y||p.x-q.x).map(i=>i.str.trim()).join(' ').replace(/\s+/g,' ').trim(),qtd:qtdNum(a.str)})).filter(l=>l.nome&&l.qtd>0);
+  return{col,linhas};
+}
+async function lerPdf(file){const lib=await pdfLib();const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const txt=[],tab=[];let col=null;
+  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();
+    const items=tc.items.map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width}));
+    txt.push(...montarLinhas(items));const r=tabelaDaPagina(items,col);if(r.col)col=r.col;tab.push(...r.linhas)}
+  return{txt:txt.join('\n'),itens:tab.length?tab:null}}
+/* ---------- anexar IMAGEM (foto ou print): leitura por OCR no próprio navegador ---------- */
+const OCRJS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const OCR_MODOS=['6','11','4'];  /* jeitos de ler a página: bloco de tabela, texto solto, coluna */
+const ehImagem=f=>/^image\//.test(f.type||'')||/\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name||'');
+const statusArq=t=>{const s=$('#arqStatus');if(!s)return;s.hidden=!t;s.textContent=t||''};
+async function ocrLib(){if(!window.Tesseract)await carregaScript(OCRJS);return window.Tesseract}
+/* deixa a imagem boa para o OCR: tamanho de leitura, tons de cinza, contraste e reta;
+   print em tema escuro é invertido */
+async function prepararImagem(f){
+  let bmp;try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){bmp=await createImageBitmap(f)}
+  const k=bmp.width<1600?Math.min(3,2000/bmp.width):bmp.width>3200?3200/bmp.width:1;
+  const W=Math.round(bmp.width*k),H=Math.round(bmp.height*k),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,W,H);cx.imageSmoothingQuality='high';cx.drawImage(bmp,0,0,W,H);if(bmp.close)bmp.close();
+  const im=cx.getImageData(0,0,W,H),d=im.data,g=new Uint8Array(W*H);let soma=0;
+  for(let i=0,j=0;j<g.length;i+=4,j++){const v=((d[i]*299+d[i+1]*587+d[i+2]*114)/1000)|0;g[j]=v;soma+=v}
+  if(soma/g.length<110)for(let j=0;j<g.length;j++)g[j]=255-g[j];
+  const h=new Uint32Array(256);for(let j=0;j<g.length;j++)h[g[j]]++;
+  let a=0,lo=0,hi=255;const c1=g.length*0.005,c2=g.length*0.995;
+  for(let v=0;v<256;v++){a+=h[v];if(a>=c1){lo=v;break}}
+  a=0;for(let v=0;v<256;v++){a+=h[v];if(a>=c2){hi=v;break}}
+  const ok=hi-lo>=30,base=ok?lo:0,esc=ok?255/(hi-lo):1;
+  for(let i=0,j=0;j<g.length;i+=4,j++){const v=Math.max(0,Math.min(255,(g[j]-base)*esc))|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}
+  cx.putImageData(im,0,0);
+  const ang=anguloInclinacao(d,W,H);
+  if(Math.abs(ang)<0.3)return cv;
+  const r=ang*Math.PI/180,c=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r)),W2=Math.ceil(W*c+H*sn),H2=Math.ceil(W*sn+H*c),cvR=document.createElement('canvas');
+  cvR.width=W2;cvR.height=H2;const xR=cvR.getContext('2d');xR.fillStyle='#fff';xR.fillRect(0,0,W2,H2);xR.imageSmoothingQuality='high';
+  xR.translate(W2/2,H2/2);xR.rotate(r);xR.drawImage(cv,-W/2,-H/2);return cvR}
+/* foto torta: acha o ângulo em que as linhas de texto e a grade da tabela ficam mais "alinhadas" (perfil de linhas mais marcado).
+   Só conta ponto escuro em relação ao entorno, para a mesa escura e a sombra não entrarem na conta. */
+function anguloInclinacao(d,W,H){
+  const s=Math.max(1,Math.round(W/700)),w=Math.floor(W/s),h=Math.floor(H/s),sg=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let m=255;
+    for(let j=0;j<s;j++){const o=((y*s+j)*W+x*s)*4;for(let i=0;i<s;i++){const v=d[o+i*4];if(v<m)m=v}}
+    sg[y*w+x]=m}
+  const I=new Float64Array((w+1)*(h+1));
+  for(let y=0;y<h;y++){let r=0;for(let x=0;x<w;x++){r+=sg[y*w+x];I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+r}}
+  const xs=[],ys=[],R=8;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const x0=Math.max(0,x-R),x1=Math.min(w,x+R+1),y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);
+    const med=(I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0])/((x1-x0)*(y1-y0));
+    if(sg[y*w+x]<med*0.72&&sg[y*w+x]<150){xs.push(x);ys.push(y)}}
+  if(xs.length<300)return 0;
+  const n=xs.length,off=Math.ceil(w*0.25)+4,bins=new Float64Array(h+2*off+4);
+  const nota=a=>{const t=Math.tan(a*Math.PI/180);bins.fill(0);
+    for(let i=0;i<n;i++)bins[Math.round(ys[i]+xs[i]*t+off)]++;
+    let q=0;for(let i=0;i<bins.length;i++)q+=bins[i]*bins[i];return q};
+  let best=0,bs=-1;
+  for(let a=-8;a<=8.001;a+=0.5){const q=nota(a);if(q>bs){bs=q;best=a}}
+  const c=best;for(let a=c-0.5;a<=c+0.501;a+=0.1){const q=nota(a);if(q>bs){bs=q;best=a}}
+  return best}
+/* o OCR erra mais em número: O vira 0, l vira 1; risco de grade da tabela colado no número é descartado */
+function limpaOCR(t){let s=String(t||'').trim().replace(/^[|¦_!]+|[|¦_!]+$/g,'');if(!s)return'';
+  if(/\d/.test(s)&&/^[0-9OoIl.,]+$/.test(s)){s=s.replace(/[Oo]/g,'0');const t2=s.replace(/[Il]+$/,'');if(/\d/.test(t2))s=t2;s=s.replace(/[Il]/g,'1')}
+  return s}
+function linhasOCR(data){
+  if(Array.isArray(data.lines)&&data.lines.length)return data.lines.map(l=>l.words||[]);
+  const out=[];(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>out.push(l.words||[]))));return out}
+/* palavras do OCR -> linhas de texto (colunas separadas por TAB) e peças no mesmo formato do PDF,
+   para achar a tabela pela coluna QTD do mesmo jeito que no PDF */
+function itensDaImagem(data){
+  const lin=[];
+  linhasOCR(data).forEach(l=>{const a=[];
+    l.forEach(w=>{const b=w.bbox||{},s=limpaOCR(w.text);
+      if(!s||!((+w.confidence||0)>=25)||!(b.x1>b.x0)||!(b.y1>b.y0))return;
+      a.push({s,x0:b.x0,x1:b.x1,y0:b.y0,y1:b.y1,xc:(b.x0+b.x1)/2,yc:(b.y0+b.y1)/2})});
+    if(a.length)lin.push(a)});
+  const ws=lin.flat();if(!ws.length)return{txt:'',itens:null};
+  const hs=ws.map(w=>w.y1-w.y0).sort((p,q)=>p-q),mh=hs[hs.length>>1]||10;
+  /* sobra de inclinação: mede pelas linhas que o OCR achou e desentorta as alturas */
+  const sl=[];lin.forEach(a=>{if(a.length<4)return;const p=a[0],q=a[a.length-1],dx=q.xc-p.xc;if(dx>mh*10)sl.push((q.yc-p.yc)/dx)});
+  sl.sort((p,q)=>p-q);const incl=sl.length?sl[sl.length>>1]:0;
+  ws.forEach(w=>w.yd=w.yc-incl*w.xc);
+  ws.sort((p,q)=>p.yd-q.yd);
+  const rows=[];
+  ws.forEach(w=>{const r=rows[rows.length-1];
+    if(r&&Math.abs(w.yd-r.y)<=mh*0.6){r.it.push(w);r.y+=(w.yd-r.y)/r.it.length}else rows.push({y:w.yd,it:[w]})});
+  const txt=rows.map(r=>{r.it.sort((p,q)=>p.x0-q.x0);
+    return r.it.map((w,i)=>(i?(w.x0-r.it[i-1].x1>mh*1.6?'\t':' '):'')+w.s).join('')}).join('\n');
+  /* todas as palavras da mesma linha ficam na mesma altura (como a linha de base no PDF), senão o nome sai embaralhado */
+  const k=9/mh,items=[];rows.forEach(r=>r.it.forEach(w=>items.push({str:w.s,x:w.x0*k,y:-r.y*k,w:(w.x1-w.x0)*k})));
+  const r=tabelaDaPagina(items,null);
+  return{txt,itens:r.linhas.length?r.linhas:null}}
+let OCR_OCUPADO=false;
+async function lerImagem(f){
+  if(OCR_OCUPADO)throw new Error('ocupado');
+  OCR_OCUPADO=true;
+  try{
+    statusArq('Preparando o leitor de imagem… (na primeira vez baixa o idioma e demora um pouco)');
+    const T=await ocrLib(),cv=await prepararImagem(f);
+    const w=await T.createWorker('por',1,{});
+    try{let melhor=null;
+      /* lê a página de mais de um jeito e fica com o que achou mais itens (cada tipo de página funciona melhor com um modo) */
+      for(let i=0;i<OCR_MODOS.length;i++){
+        statusArq('Lendo a imagem… (leitura '+(i+1)+' de '+OCR_MODOS.length+')');
+        await w.setParameters({tessedit_pageseg_mode:OCR_MODOS[i],preserve_interword_spaces:'1'});
+        const {data}=await w.recognize(cv);
+        const r=itensDaImagem(data),n=filtrarItens(r.itens||lerRomaneio(r.txt)).length;
+        if(window.__ocrLog)window.__ocrLog.push(OCR_MODOS[i]+':'+n);
+        if(!melhor||n>melhor.n)melhor=Object.assign(r,{n})}
+      return melhor}
+    finally{await w.terminate()}
+  }finally{OCR_OCUPADO=false}}
+const ehEmbalagem=n=>/^(PALETE|PALLET|CAIXA PARA|CAIXA P |CX PARA|CX P )/.test(norm(n));
+const LIXO=/^(total\b|carga total|check ?list|file:|p[aá]g(ina)?\b|data\b|cnpj|cpf|tel|fone|whats|e-?mail|cliente|contratante|local\b|endere|cep\b|o\.?\s?s\.?\b|or[cç]amento|romaneio|quantidade|qtd|item\b|descri|respons|assinatura|emiss|impress|hor[aá]rio|montagem\b|desmontagem\b|evento\b)/i;
+function filtrarItens(it){return it.filter(i=>(i.nome.match(/[A-Za-zÀ-ú]/g)||[]).length>=3&&!LIXO.test(i.nome.trim())&&!/^\d{1,2}\/\d{1,2}/.test(i.nome))}
+async function abrirArquivo(f){if(!f)return;let txt='';
+  let tab=null;const img=ehImagem(f);
+  try{if(img){const r=await lerImagem(f);txt=r.txt;tab=r.itens}
+    else if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){toast('Lendo o PDF…');const r=await lerPdf(f);txt=r.txt;tab=r.itens}else txt=await f.text()}
+  catch(e){if(e&&e.message==='ocupado'){toast('Ainda estou lendo a imagem anterior. Aguarde terminar.');return}
+    statusArq('');toast(img?(window.Tesseract?'Não consegui ler essa imagem. Tente em JPG ou PNG.':'Não consegui abrir o leitor de imagem (precisa de internet).'):(window.pdfjsLib?'Não consegui ler esse PDF.':'Não consegui abrir o leitor de PDF (precisa de internet).'));return}
+  statusArq('');
+  if(!txt.trim()){toast(img?'Não achei texto nessa imagem. Tente um print ou uma foto mais reta e com mais luz.':'Esse PDF não tem texto (parece ser imagem/scan). Gere o PDF direto da quantificação.');return}
+  const it=filtrarItens(tab||lerRomaneio(txt));
+  if(!it.length){$('#txtRom').value=txt;toast('Não achei itens com quantidade. Coloquei o texto '+(img?'da imagem':'do PDF')+' na caixa para você ajustar.');return}
+  const base=f.name.replace(/\.[^.]+$/,'');
+  const linhas=it.map((x,k)=>{const emb=ehEmbalagem(x.nome),p=emb?null:achaPerfil(x.nome);return'<tr><td><input type="checkbox" data-k="'+k+'"'+(p?' checked':'')+'></td><td>'+esc(x.nome)+'</td><td class="n"><input type="number" min="0" data-q="'+k+'" value="'+esc(x.qtd)+'"></td><td>'+(p?esc(p.nome):emb?'<span class="tag auto" style="background:var(--azul-claro);color:var(--muted)">EMBALAGEM · já entra pelo item</span>':'<span class="tag esc">NÃO RECONHECIDO</span>')+'</td></tr>'}).join('');
+  modal('Itens lidos '+(img?'da imagem':'do PDF')+' · '+f.name,'<p class="nota" style="margin-top:0">'+(img?'<b>Leitura de imagem:</b> confira bem as quantidades, o leitor pode trocar números parecidos (0 com 8, 1 com 7). ':'')+'Confira antes de adicionar. Paletes e caixas vêm desmarcados porque o simulador já calcula quantos precisa a partir das peças (ex.: 1500 placas = 22 paletes). Os não reconhecidos também vêm desmarcados; se for item mesmo, marque e depois escolha como ele viaja.</p><div class="scroll"><table><thead><tr><th></th><th>Item</th><th class="n">Qtd</th><th>Como viaja</th></tr></thead><tbody>'+linhas+'</tbody></table></div>',
+    [['Ver texto lido','lin',()=>{$('#txtRom').value=txt}],['Cancelar','lin'],['Adicionar à carga','lar',()=>{const sel=[];
+      document.querySelectorAll('#mCorpo input[data-k]').forEach(c=>{if(c.checked){const k=+c.dataset.k;sel.push({nome:it[k].nome,qtd:num(document.querySelector('#mCorpo input[data-q="'+k+'"]').value)})}});
+      const ok=sel.filter(s=>s.qtd>0);if(!ok.length){toast('Nenhum item marcado.');return false}
+      if(!CARGA.titulo&&!/^image$/i.test(base)){CARGA.titulo=base}addItens(ok);toast(ok.length+' itens adicionados')}]],true);
+}
+$('#fArq').addEventListener('change',e=>{abrirArquivo(e.target.files[0]);e.target.value=''});
+const drop=$('#drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)abrirArquivo(f)});
+document.addEventListener('paste',e=>{if($('#a-carga').hidden||!$('#modal').hidden)return;
+  const f=[...((e.clipboardData&&e.clipboardData.files)||[])].find(ehImagem);if(!f)return;e.preventDefault();abrirArquivo(f)});
+/* lista que vem das páginas de quantificação (mesma máquina, pelo navegador) */
+function puxarQuantificacao(auto){
+  const r=lsGet(LS.rom,null);if(!r)return 0;
+  const it=(Array.isArray(r)?r:r.itens||[]).map(x=>({nome:x.nome,qtd:num(x.qtd)})).filter(x=>x.nome&&x.qtd>0);
+  if(!it.length)return 0;
+  if(r.titulo&&!CARGA.titulo)CARGA.titulo=r.titulo;
+  const n=addItens(it);
+  /* se a quantificação já veio com o caminhão escolhido, deixa só ele marcado */
+  if(r.caminhao){const alvo=norm(r.caminhao);let achou=false;
+    veiculosAtivos().forEach(v=>{const vv=achaV(v.id);if(!vv)return;vv.usar=norm(vv.nome)===alvo;if(vv.usar)achou=true});
+    if(achou){MODO='sugerir';salvarFrota()}else veiculosAtivos().forEach(v=>{const vv=achaV(v.id);if(vv)vv.usar=true})}
+  toast(it.length+' itens vieram da quantificação'+(r.titulo?' ('+r.titulo+')':''));
+  if(auto){aba('sim');simular();renderSim()}
+  return it.length}
+function mostraBotaoImportar(){const r=lsGet(LS.rom,null),b=$('#bImp');if(!b)return;
+  if(!r||!((Array.isArray(r)?r:r.itens||[]).length)){b.hidden=true;return}
+  b.hidden=false;b.innerHTML='<i class="fa-solid fa-file-import"></i> Puxar da quantificação'+(r.titulo?' · '+esc(r.titulo):'')}
+mostraBotaoImportar();
+$('#bImp').onclick=()=>puxarQuantificacao(false);
+window.addEventListener('storage',e=>{if(e.key===LS.rom)mostraBotaoImportar()});
+if(location.hash==='#importar'){history.replaceState(null,'','#');setTimeout(()=>{if(!CARGA.linhas.length)puxarQuantificacao(true);else mostraBotaoImportar()},60)}
+
+/* ================= render: simulação ================= */
+function renderVlist(){
+  $('#modoTxt').textContent=MODO==='sugerir'?'O sistema escolhe o menor caminhão que leva tudo. Se não couber em um, usa o maior marcado e fecha o resto no menor possível.':'Coloque quantos de cada caminhão você vai usar. O sistema carrega na ordem da lista.';
+  const vs=veiculosAtivos();const linha=v=>{const d=fmt(v.C)+' x '+fmt(v.L)+' x '+fmt(v.A)+' m · '+fkg(v.peso);
+    return MODO==='sugerir'?'<label><input type="checkbox" data-v="'+v.id+'"'+(v.usar?' checked':'')+'><span>'+esc(v.nome)+'<small>'+d+'</small></span></label>'
+    :'<label><input type="number" min="0" step="1" data-q="'+v.id+'" value="'+(+v.qtd||0)+'"><span>'+esc(v.nome)+'<small>'+d+'</small></span></label>'};
+  const pr=vs.filter(v=>v.prop),pa=vs.filter(v=>!v.prop);
+  $('#vlist').innerHTML=(pr.length?'<h4>Frota própria</h4>'+pr.map(linha).join(''):'<h4>Frota própria</h4><p class="nota">Nenhum caminhão cadastrado (aba Frota).</p>')+'<h4>Tipos padrão</h4>'+pa.map(linha).join('');
+}
+const achaV=id=>FROTA.propria.find(v=>v.id===id)||FROTA.padrao.find(v=>v.id===id);
+$('#vlist').addEventListener('change',e=>{const t=e.target;if(t.dataset.v){achaV(t.dataset.v).usar=t.checked}if(t.dataset.q){achaV(t.dataset.q).qtd=Math.max(0,Math.round(num(t.value)))}salvarFrota()});
+$('#modo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MODO=b.dataset.m;document.querySelectorAll('#modo button').forEach(x=>x.classList.toggle('on',x===b));renderVlist()});
+$('#bSim').onclick=()=>{simular();renderSim()};
+const corBar=p=>p>100?'cheio':p>85?'alto':'';
+function renderSim(){
+  renderVlist();MSEL=-1;TROCA=false;HIST=[];DRAG=null;$('#mvTrocar')&&$('#mvTrocar').classList.remove('on');$('#cMover').hidden=true;
+  const msg=$('#simMsg');
+  if(!RES){msg.innerHTML='<div class="ok">Escolha os caminhões e clique em <b>Simular</b>.</div>';$('#vcards').innerHTML='';desenhar(null);renderOrdem(null);renderPeso(null);return}
+  if(RES.erro){msg.innerHTML='<div class="alerta">'+esc(RES.erro)+'</div>';$('#vcards').innerHTML='';desenhar(null);renderOrdem(null);renderPeso(null);return}
+  const T=RES.trucks;let h='';
+  if(RES.left.length){const g={};RES.left.forEach(b=>{g[b.nome]=(g[b.nome]||0)+1});
+    h='<div class="alerta"><b>'+RES.left.length+' volume(s) ficaram de fora:</b> '+Object.entries(g).map(([n,q])=>q+'x '+esc(n)).join(' · ')+'. Algum volume é maior que a carroceria ou o peso estourou. Confira o cadastro ou acrescente caminhões.</div>'}
+  else h='<div class="ok"><b>'+(T.length===1?'Cabe tudo em 1 '+esc(T[0].V.nome):'Carga em '+T.length+' caminhões: '+T.map(r=>esc(r.V.nome)).join(' + '))+'</b> · '+RES.total+' volumes · '+fkg(T.reduce((s,r)=>s+r.peso,0))+'</div>';
+  msg.innerHTML=h;
+  $('#vcards').innerHTML=T.map((r,i)=>{const s=r.st;return'<button class="vcard'+(i===SEL?' on':'')+'" data-i="'+i+'"><h3><i class="fa-solid fa-truck" style="color:var(--laranja)"></i> '+(i+1)+'. '+esc(r.V.nome)+'</h3>'+
+    '<div class="mini"><span>Peso '+fkg(r.peso)+'</span><span>'+Math.round(s.peso)+'%</span></div><div class="bar"><i class="'+corBar(s.peso)+'" style="width:'+Math.min(100,s.peso)+'%"></i></div>'+
+    '<div class="mini"><span>Volume '+fmt(s.m3,1)+' m³</span><span>'+Math.round(s.vol)+'%</span></div><div class="bar"><i class="'+corBar(s.vol)+'" style="width:'+Math.min(100,s.vol)+'%"></i></div>'+
+    '<div class="mini"><span>Piso ocupado</span><span>'+Math.round(s.piso)+'%</span></div><div class="bar"><i class="'+corBar(s.piso)+'" style="width:'+Math.min(100,s.piso)+'%"></i></div>'+
+    '<div class="mini"><span>'+r.placed.length+' volumes</span><span>usa '+fmt(s.lin,1)+' de '+fmt(r.V.C,1)+' m</span></div></button>'}).join('');
+  desenhar(T[SEL]);renderOrdem(T[SEL]);renderPeso(T[SEL]);
+}
+$('#vcards').addEventListener('click',e=>{const b=e.target.closest('.vcard');if(!b)return;SEL=+b.dataset.i;renderSim()});
+function posTxt(b,V){const ld=b.y+b.l/2<V.L/3?'lado esquerdo':b.y+b.l/2>V.L*2/3?'lado direito':'centro';
+  return 'a '+fmt(b.x,1)+' m da cabine · '+ld+' · '+(b.z<1e-6?'no chão':'em cima ('+fmt(b.z,2)+' m)')}
+/* ===== mover a carga na mão ===== */
+let MSEL=-1,TROCA=false,HIST=[],PILHA=false,ARRASTA=false,DRAG=null;
+const truckSel=()=>(RES&&RES.trucks&&RES.trucks[SEL])||null;
+function posMesh(m,b,V){if(!G)return;m.position.set(G.ox+b.x+b.c/2,G.H0+b.z+b.a/2,G.oz+b.y+b.l/2)}
+function salvaHist(){const r=truckSel();if(!r)return;
+  HIST.push(r.placed.map(b=>({x:b.x,y:b.y,z:b.z,c:b.c,l:b.l})));if(HIST.length>60)HIST.shift()}
+/* o que está errado em cada volume depois de mexer na mão */
+function problemas(r){const V=r.V,E=1e-4,P=r.placed;
+  return P.map((a,i)=>{const p=new Set();
+    if(a.x<-E||a.y<-E||a.z<-E||a.x+a.c>V.C+E||a.y+a.l>V.L+E||a.z+a.a>V.A+E)p.add('passa da carroceria');
+    for(let j=0;j<P.length;j++){if(j===i)continue;const b=P[j];
+      if(a.x<b.x+b.c-E&&a.x+a.c>b.x+E&&a.y<b.y+b.l-E&&a.y+a.l>b.y+E&&a.z<b.z+b.a-E&&a.z+a.a>b.z+E){p.add('em cima de outro volume (#'+b.seq+')');break}}
+    if(a.z>E){let area=0,fraco=false;
+      P.forEach(b=>{if(b===a||Math.abs(b.z+b.a-a.z)>3e-3)return;
+        const ox=Math.min(a.x+a.c,b.x+b.c)-Math.max(a.x,b.x),oy=Math.min(a.y+a.l,b.y+b.l)-Math.max(a.y,b.y);
+        if(ox>E&&oy>E){area+=ox*oy;if(b.cargaMax<=0)fraco=true}});
+      if(area<0.7*a.c*a.l)p.add('sem apoio embaixo');
+      if(fraco)p.add('apoiado em volume que não aguenta peso');
+      if(!a.emCima)p.add('esse volume não vai em cima de outro');
+      if(a.maxPilha>0){let n=1,z=a.z,gd=0,lim=a.maxPilha;
+        while(z>E&&gd++<30){let ab=null;
+          P.forEach(o=>{if(ab||o===a||Math.abs(o.z+o.a-z)>3e-3)return;
+            const ox=Math.min(a.x+a.c,o.x+o.c)-Math.max(a.x,o.x),oy=Math.min(a.y+a.l,o.y+o.l)-Math.max(a.y,o.y);
+            if(ox>E&&oy>E)ab=o});
+          if(!ab||!mesmoMonte(ab,a))break;n++;if(ab.maxPilha>0)lim=Math.min(lim,ab.maxPilha);z=ab.z}
+        if(n>lim)p.add('pilha de '+n+' — o limite é '+lim)}}
+    return p.size?[...p]:null})}
+function marcaProblemas(r){if(!G)return;const pr=problemas(r);
+  G.meshes.forEach((m,i)=>{if(!m.material)return;
+    if(i===MSEL){m.material.color.setHex(0xffb066);m.material.opacity=0.4}
+    else if(pr[i]){m.material.color.setHex(0xff3b30);m.material.opacity=0.34}
+    else m.material.opacity=0});
+  return pr}
+function aposMover(redes){const r=truckSel();if(!r)return;
+  r.placed.forEach((b,i)=>b.seq=i+1);
+  r.st=stats(r);
+  if(redes)desenhar(r);else G&&G.meshes.forEach((m,i)=>posMesh(m,r.placed[i],r.V));
+  renderPeso(r);renderOrdem(r);renderCards();renderMover()}
+function renderCards(){const T=RES&&RES.trucks;if(!T)return;
+  T.forEach((r,i)=>{const c=$('#vcards').children[i];if(!c)return;const s=r.st;
+    const barras=c.querySelectorAll('.bar i'),mini=c.querySelectorAll('.mini');
+    const vals=[s.peso,s.vol,s.piso];
+    barras.forEach((b,k)=>{b.className=corBar(vals[k]);b.style.width=Math.min(100,vals[k])+'%'});
+    if(mini[0])mini[0].innerHTML='<span>Peso '+fkg(r.peso)+'</span><span>'+Math.round(s.peso)+'%</span>';
+    if(mini[1])mini[1].innerHTML='<span>Volume '+fmt(s.m3,1)+' m³</span><span>'+Math.round(s.vol)+'%</span>';
+    if(mini[2])mini[2].innerHTML='<span>Piso ocupado</span><span>'+Math.round(s.piso)+'%</span>';
+    if(mini[3])mini[3].innerHTML='<span>'+r.placed.length+' volumes</span><span>usa '+fmt(s.lin,1)+' de '+fmt(r.V.C,1)+' m</span>'})}
+function selecionar(i){const r=truckSel();if(!r)return;
+  if(TROCA&&MSEL>=0&&i>=0&&i!==MSEL){salvaHist();const a=r.placed[MSEL],b=r.placed[i];
+    const t={x:a.x,y:a.y,z:a.z};a.x=b.x;a.y=b.y;a.z=b.z;b.x=t.x;b.y=t.y;b.z=t.z;
+    TROCA=false;$('#mvTrocar').classList.remove('on');MSEL=i;aposMover(false);toast('Volumes trocados de lugar');return}
+  MSEL=i;renderMover();if(G)marcaProblemas(r);
+  const tb=$('#tbOrdem');[...tb.rows].forEach((tr,k)=>tr.classList.toggle('sel',k===i))}
+function renderMover(){const r=truckSel(),box=$('#cMover');
+  if(!r||MSEL<0||MSEL>=r.placed.length){box.hidden=true;return}
+  box.hidden=false;const b=r.placed[MSEL];
+  $('#mvNome').textContent='#'+b.seq+' · '+b.nome+(b.n>1?' ('+b.n+' pç)':'');
+  $('#mvPos').textContent=fmt(b.c)+' x '+fmt(b.l)+' x '+fmt(b.a)+' m · '+fkg(b.peso)+' · '+posTxt(b,r.V)+(b.acess&&b.acess.length?' · com '+esc([...new Set(b.acess)].join(', ')).toLowerCase():'');
+  const np=pilhaDe(r,MSEL).length;$('#mvPilha').checked=PILHA;
+  $('#mvPilhaN').textContent=np>1?'('+np+' volumes nessa pilha)':'(nada empilhado em cima)';
+  const pr=G?marcaProblemas(r):problemas(r);
+  const meu=pr[MSEL],tot=pr.filter(Boolean).length;
+  $('#mvAviso').innerHTML=meu?'<div class="alerta" style="margin:12px 0 0"><b>Esse volume está:</b> '+meu.map(esc).join(' · ')+'</div>'
+    :tot?'<div class="alerta" style="margin:12px 0 0">'+tot+' volume(s) da carga com problema — aparecem em vermelho no 3D.</div>'
+    :'<div class="ok" style="margin:12px 0 0">Posição válida.</div>'}
+/* o volume escolhido e tudo que estiver apoiado nele */
+function pilhaDe(r,i){const P=r.placed,E=1e-4,res=new Set([i]),fila=[i];
+  while(fila.length){const a=P[fila.pop()];
+    P.forEach((o,j)=>{if(res.has(j)||Math.abs(o.z-(a.z+a.a))>3e-3)return;
+      const ox=Math.min(a.x+a.c,o.x+o.c)-Math.max(a.x,o.x),oy=Math.min(a.y+a.l,o.y+o.l)-Math.max(a.y,o.y);
+      if(ox>E&&oy>E){res.add(j);fila.push(j)}})}
+  return [...res]}
+function alvosMover(){const r=truckSel();if(!r||MSEL<0)return[];
+  return PILHA?pilhaDe(r,MSEL):[MSEL]}
+function moverSel(dx,dy,dz){const r=truckSel();if(!r||MSEL<0)return;const b=r.placed[MSEL],V=r.V;
+  salvaHist();
+  const al=alvosMover();
+  if(al.length>1){/* a pilha anda junto, limitada pelo volume que chegar primeiro na borda */
+    let mx=dx,my=dy,mz=dz;
+    al.forEach(i=>{const o=r.placed[i];
+      mx=dx>0?Math.min(mx,V.C-o.c-o.x):dx<0?Math.max(mx,-o.x):0;
+      my=dy>0?Math.min(my,V.L-o.l-o.y):dy<0?Math.max(my,-o.y):0;
+      mz=dz>0?Math.min(mz,Math.max(0,V.A-o.a)-o.z):dz<0?Math.max(mz,-o.z):0});
+    al.forEach(i=>{const o=r.placed[i];o.x=+(o.x+mx).toFixed(3);o.y=+(o.y+my).toFixed(3);o.z=+(o.z+mz).toFixed(3)});
+    aposMover(false);return}
+  b.x=+Math.max(0,Math.min(V.C-b.c,b.x+dx)).toFixed(3);
+  b.y=+Math.max(0,Math.min(V.L-b.l,b.y+dy)).toFixed(3);
+  b.z=+Math.max(0,Math.min(Math.max(0,V.A-b.a),b.z+dz)).toFixed(3);
+  aposMover(false)}
+function apoioSel(){const r=truckSel();if(!r||MSEL<0)return;const b=r.placed[MSEL],E=1e-4;
+  salvaHist();const al=PILHA?pilhaDe(r,MSEL).filter(i=>i!==MSEL).map(i=>({k:i,dz:r.placed[i].z-b.z})):[];let z=0;
+  r.placed.forEach(o=>{if(o===b)return;
+    const ox=Math.min(b.x+b.c,o.x+o.c)-Math.max(b.x,o.x),oy=Math.min(b.y+b.l,o.y+o.l)-Math.max(b.y,o.y);
+    if(ox>E&&oy>E&&o.z+o.a<=b.z+E)z=Math.max(z,o.z+o.a)});
+  b.z=+z.toFixed(3);al.forEach(o=>{r.placed[o.k].z=+(b.z+o.dz).toFixed(3)});aposMover(false)}
+function girarSel(){const r=truckSel();if(!r||MSEL<0)return;const b=r.placed[MSEL],V=r.V;
+  if(b.y+b.c>V.L+1e-4||b.x+b.l>V.C+1e-4){toast('Girado não cabe nessa posição.');return}
+  salvaHist();const t=b.c;b.c=b.l;b.l=t;aposMover(true)}
+function renderPeso(r){const box=$('#peso');
+  if(!r||!r.placed.length){box.innerHTML='<p class="nota" style="margin:0">Simule para ver como o peso fica distribuído.</p>';return}
+  const V=r.V,e=eixos(r),N=Math.max(4,Math.round(V.C)),pf=perfilPeso(r,N),usadas=[...pf].filter(v=>v>1).length||N,med=r.peso/usadas,mx=Math.max(...pf,1);
+  let h='';
+  if(e){const bar=(t,kg,pc,cap)=>{const ex=cap>0&&kg>cap;
+    return '<div><div class="lbl">'+t+'</div><div class="v'+(ex?'" style="color:var(--vermelho)':'')+'">'+fkg(kg)+'</div>'+
+      '<div class="bar"><i class="'+(pc>60?'alto':'')+'" style="width:'+Math.min(100,pc)+'%"></i></div>'+
+      '<div class="mini"><span>'+Math.round(pc)+'% da carga</span><span>'+(cap>0?'limite '+fkg(cap):(ex?'':''))+'</span></div></div>'};
+    h+='<div class="eix">'+bar('Eixo dianteiro',e.Rd,e.pD,e.capD)+bar('Eixo traseiro',e.Rt,e.pT,e.capT)+'</div>';
+  }
+  h+='<div class="perf">'+[...pf].map(v=>{const pc=v/mx*100,cl=v>med*1.8?'pico':v>med*1.35?'alto':'';
+    return '<i class="'+cl+'" style="height:'+Math.max(2,pc)+'%" title="'+fkg(v)+'"></i>'}).join('')+'</div>';
+  h+='<div class="perfx">'+[...pf].map((v,i)=>'<span>'+(N<=14||i%2===0?Math.round(v/100)/10+'t':'')+'</span>').join('')+'</div>';
+  if(e){const px=x=>Math.max(0,Math.min(100,(x/V.C)*100));
+    h+='<div class="marcas">'+(e.xd>=0?'<b style="left:'+px(e.xd)+'%">▲ eixo diant.</b>':'<b style="left:0;transform:none">◀ eixo diant. (antes da carroceria)</b>')+'<b style="left:'+px(e.xt)+'%">▲ eixo tras.</b></div>'}
+  h+='<p class="nota" style="margin:8px 0 0">Peso da carga em cada metro da carroceria (da cabine para a traseira). O simulador afasta a carga da cabeceira quando isso reparte melhor o peso entre os eixos — a folga que sobrar na frente precisa de batente ou cinta. <span style="color:var(--laranja)">Laranja</span> e <span style="color:var(--vermelho)">vermelho</span> = trecho mais carregado que a média. Esse é o peso da <b>carga</b>, sem o peso do caminhão — a pesagem que vale é a da balança.</p>';
+  const avisos=[];
+  if(e&&e.pD>58)avisos.push('Peso puxando para a frente ('+Math.round(e.pD)+'% no eixo dianteiro). Leve parte da carga para trás.');
+  if(e&&e.pD<18)avisos.push('Peso puxando para a traseira (só '+Math.round(e.pD)+'% no eixo dianteiro). Traga parte da carga para a frente.');
+  if(e&&e.capD>0&&e.Rd>e.capD)avisos.push('Eixo dianteiro acima do limite cadastrado.');
+  if(e&&e.capT>0&&e.Rt>e.capT)avisos.push('Eixo traseiro acima do limite cadastrado.');
+  const pico=[...pf].findIndex(v=>v>med*1.85);
+  if(pico>=0)avisos.push('Peso concentrado por volta do metro '+(pico+1)+' da carroceria ('+fkg(pf[pico])+' em 1 m, contra '+fkg(med)+' de média).');
+  if(avisos.length)h+='<div class="alerta" style="margin:12px 0 0"><b>Conferir antes de amarrar:</b><br>'+avisos.map(esc).join('<br>')+'</div>';
+  else h+='<div class="ok" style="margin:12px 0 0">Peso bem distribuído ao longo da carroceria.</div>';
+  box.innerHTML=h}
+function renderOrdem(r){const tb=$('#tbOrdem');
+  if(!r){tb.innerHTML='<tr><td colspan="6" class="vazio">Simule para ver a ordem de carregamento.</td></tr>';return}
+  tb.innerHTML=r.placed.map((b,i)=>'<tr data-i="'+i+'"'+(i===MSEL?' class="sel"':'')+'><td class="n">'+b.seq+'</td><td><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:'+b.cor+';margin-right:6px"></i>'+esc(b.nome)+(b.n>1?' <span class="nota">('+b.n+' pç)</span>':'')+'</td><td>'+esc(b.origem)+'</td><td class="n">'+fmt(b.c)+' x '+fmt(b.l)+' x '+fmt(b.a)+'</td><td class="n">'+fkg(b.peso)+'</td><td>'+posTxt(b,r.V)+'</td></tr>').join('')}
+$('#cMover').addEventListener('click',e=>{const bt=e.target.closest('[data-mv]');if(!bt)return;
+  const s=+$('#mvPasso').value||0.1,k=bt.dataset.mv;
+  moverSel(k==='x-'?-s:k==='x+'?s:0, k==='y-'?-s:k==='y+'?s:0, k==='z-'?-s:k==='z+'?s:0)});
+$('#mvPilha').onchange=e=>{PILHA=e.target.checked;renderMover()};
+$('#vDrag').onclick=()=>{ARRASTA=!ARRASTA;const b=$('#vDrag');b.classList.toggle('on',ARRASTA);
+  b.querySelector('b').textContent=ARRASTA?'ligado':'desligado';
+  toast(ARRASTA?'Arraste um volume com o mouse. Para girar a cena, desligue aqui.':'Arrasto desligado — o mouse volta a girar a cena.')};
+$('#mvApoio').onclick=apoioSel;
+$('#mvGirar').onclick=girarSel;
+$('#mvDesfazer').onclick=()=>{const r=truckSel();if(!r||!HIST.length){toast('Nada para desfazer');return}
+  const s=HIST.pop();s.forEach((v,i)=>{if(r.placed[i])Object.assign(r.placed[i],v)});aposMover(true)};
+$('#mvTrocar').onclick=()=>{TROCA=!TROCA;$('#mvTrocar').classList.toggle('on',TROCA);
+  toast(TROCA?'Agora clique no volume que vai trocar de lugar com esse':'Troca cancelada')};
+$('#mvAuto').onclick=()=>{HIST=[];MSEL=-1;TROCA=false;$('#mvTrocar').classList.remove('on');simular();renderSim();toast('Carga rearrumada pelo simulador')};
+$('#tbOrdem').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(tr)selecionar(+tr.dataset.i)});
+document.addEventListener('keydown',e=>{
+  if(MSEL<0||$('#a-sim').hidden)return;
+  const t=e.target.tagName;if(t==='INPUT'||t==='SELECT'||t==='TEXTAREA')return;
+  const s=+$('#mvPasso').value||0.1;const K={ArrowLeft:[-s,0,0],ArrowRight:[s,0,0],ArrowUp:[0,-s,0],ArrowDown:[0,s,0],PageUp:[0,0,s],PageDown:[0,0,-s]}[e.key];
+  if(!K)return;e.preventDefault();moverSel(K[0],K[1],K[2])});
+$('#bCopiar').onclick=async()=>{const r=RES&&RES.trucks&&RES.trucks[SEL];if(!r)return;
+  const t=['CARGA: '+(CARGA.titulo||'')+' · '+r.V.nome,'SEQ\tVOLUME\tITEM\tMEDIDAS\tPESO\tPOSIÇÃO'].concat(r.placed.map(b=>b.seq+'\t'+b.nome+'\t'+b.origem+'\t'+fmt(b.c)+'x'+fmt(b.l)+'x'+fmt(b.a)+'\t'+Math.round(b.peso)+' kg\t'+posTxt(b,r.V))).join('\n');
+  try{await navigator.clipboard.writeText(t);toast('Lista copiada')}catch(e){toast('Não consegui copiar aqui')}};
+$('#bPrint').onclick=()=>{const r=RES&&RES.trucks&&RES.trucks[SEL];if(!r)return;let img='';try{if(G)img=G.renderer.domElement.toDataURL('image/png')}catch(e){}
+  $('#print').innerHTML='<h2 class="mont">'+esc(CARGA.titulo||'Carga')+' · '+esc(r.V.nome)+'</h2><p>'+r.placed.length+' volumes · '+fkg(r.peso)+' · ocupação '+Math.round(r.st.vol)+'% do volume</p>'+(img?'<img src="'+img+'">':'')+'<table><thead><tr><th>Seq.</th><th>Volume</th><th>Item</th><th>Medidas</th><th>Peso</th><th>Posição</th></tr></thead><tbody>'+$('#tbOrdem').innerHTML+'</tbody></table><h3>Distribuição do peso</h3>'+$('#peso').innerHTML;
+  try{window.print()}catch(e){toast('Impressão bloqueada aqui. Abra o arquivo no navegador.')}};
+
+/* ================= 3D ================= */
+let G=null,timer=null;
+function init3D(){if(G)return G;if(!window.THREE)return null;
+  const box=$('#v3d');const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));box.prepend(renderer.domElement);
+  const scene=new THREE.Scene();scene.background=new THREE.Color('#0d1b31');
+  const camera=new THREE.PerspectiveCamera(40,1,0.1,400);
+  const controls=THREE.OrbitControls?new THREE.OrbitControls(camera,renderer.domElement):null;if(controls){controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.49}
+  scene.add(new THREE.HemisphereLight(0xffffff,0x33445a,0.85));const dl=new THREE.DirectionalLight(0xffffff,0.65);dl.position.set(6,12,8);scene.add(dl);
+  const grid=new THREE.GridHelper(80,80,0x2a3d5e,0x172744);scene.add(grid);
+  const group=new THREE.Group();scene.add(group);
+  const resize=()=>{const w=box.clientWidth,h=box.clientHeight;renderer.setSize(w,h);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()};
+  const ro3d=new ResizeObserver(resize);ro3d.observe(box);resize();
+  (function loop(){requestAnimationFrame(loop);if(controls)controls.update();renderer.render(scene,camera)})();
+  const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),plano=new THREE.Plane(),pt=new THREE.Vector3();
+  const mira=e=>{const rc=renderer.domElement.getBoundingClientRect();mv.x=(e.clientX-rc.left)/rc.width*2-1;mv.y=-(e.clientY-rc.top)/rc.height*2+1;ray.setFromCamera(mv,camera);
+    return ray.intersectObjects(G.meshes.filter(m=>m.visible))[0]};
+  renderer.domElement.addEventListener('pointerdown',e=>{
+    if(!ARRASTA||e.button!==0)return;const hit=mira(e);if(!hit)return;
+    const i=G.meshes.indexOf(hit.object),r=truckSel();if(i<0||!r)return;
+    selecionar(i);const b=r.placed[i];
+    plano.setFromNormalAndCoplanarPoint(new THREE.Vector3(0,1,0),new THREE.Vector3(0,G.H0+b.z,0));
+    if(!ray.ray.intersectPlane(plano,pt))return;
+    salvaHist();
+    DRAG={i,px:pt.x,pz:pt.z,al:alvosMover().map(k=>({k,x:r.placed[k].x,y:r.placed[k].y})),moveu:false};
+    if(controls)controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);e.preventDefault()});
+  renderer.domElement.addEventListener('pointermove',e=>{
+    if(!DRAG)return;const r=truckSel();if(!r)return;
+    const rc=renderer.domElement.getBoundingClientRect();mv.x=(e.clientX-rc.left)/rc.width*2-1;mv.y=-(e.clientY-rc.top)/rc.height*2+1;ray.setFromCamera(mv,camera);
+    if(!ray.ray.intersectPlane(plano,pt))return;
+    let dx=pt.x-DRAG.px,dy=pt.z-DRAG.pz;
+    DRAG.al.forEach(o=>{const b=r.placed[o.k],V=r.V;
+      dx=Math.max(-o.x,Math.min(V.C-b.c-o.x,dx));dy=Math.max(-o.y,Math.min(V.L-b.l-o.y,dy))});
+    DRAG.al.forEach(o=>{const b=r.placed[o.k];b.x=+(o.x+dx).toFixed(3);b.y=+(o.y+dy).toFixed(3);
+      posMesh(G.meshes[o.k],b,r.V)});
+    if(Math.abs(dx)>0.01||Math.abs(dy)>0.01)DRAG.moveu=true});
+  const soltar=e=>{if(!DRAG)return;const mv2=DRAG.moveu;DRAG=null;
+    if(controls)controls.enabled=true;
+    try{renderer.domElement.releasePointerCapture(e.pointerId)}catch(x){}
+    if(mv2)aposMover(false);else HIST.pop()};
+  renderer.domElement.addEventListener('pointerup',soltar);
+  renderer.domElement.addEventListener('pointercancel',soltar);
+  renderer.domElement.addEventListener('click',e=>{if(ARRASTA)return;const hit=mira(e);const vi=$('#vinfo');
+    if(!hit){vi.hidden=true;selecionar(-1);return}const b=hit.object.userData.b;
+    selecionar(G.meshes.indexOf(hit.object));
+    vi.hidden=false;vi.innerHTML='<b>#'+b.seq+' · '+esc(b.nome)+'</b>'+esc(b.origem)+(b.n>1?' · '+b.n+' peças':'')+'<br>'+fmt(b.c)+' x '+fmt(b.l)+' x '+fmt(b.a)+' m · '+fkg(b.peso)+'<br>'+posTxt(b,G.V)});
+  G={renderer,scene,camera,controls,group,meshes:[],V:null};return G}
+function limpar(g){while(g.children.length){const o=g.children.pop();o.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material)x.material.dispose()})}}
+/* desenho das peças: treliça box truss (4 banzos + diagonais) e camadas de placas/painéis */
+function linhas3d(pts,mat){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));return new THREE.LineSegments(g,mat)}
+function trelica3d(W,H,D,mat,lmat){const T=THREE,grp=new T.Group(),alongZ=D>W,L=alongZ?D:W,s=Math.min(H,alongZ?W:D),h=s/2-0.025,t=0.045;
+  [[h,h],[h,-h],[-h,h],[-h,-h]].forEach(([y,z])=>{const c=new T.Mesh(new T.BoxGeometry(L,t,t),mat);c.position.set(0,y,z);grp.add(c)});
+  const n=Math.max(1,Math.round(L/0.3)),st=L/n,pts=[],P=(x,y,z)=>pts.push(x,y,z);
+  for(let i=0;i<n;i++){const x0=-L/2+i*st,x1=x0+st,a=i%2?h:-h,b=-a;
+    P(x0,h,a);P(x1,h,b);P(x0,-h,a);P(x1,-h,b);P(x0,a,h);P(x1,b,h);P(x0,a,-h);P(x1,b,-h)}
+  [-L/2,L/2].forEach(x=>{P(x,h,h);P(x,h,-h);P(x,h,-h);P(x,-h,-h);P(x,-h,-h);P(x,-h,h);P(x,-h,h);P(x,h,h)});
+  grp.add(linhas3d(pts,lmat));if(alongZ)grp.rotation.y=Math.PI/2;return grp}
+function camadas3d(W,H,D,base,n,mat){const k=Math.min(n,40),st=(H-base)/k,e=0.004,x=W/2+e,z=D/2+e,pts=[];
+  for(let i=1;i<k;i++){const y=-H/2+base+i*st;pts.push(-x,y,-z,x,y,-z,x,y,-z,x,y,z,x,y,z,-x,y,z,-x,y,z,-x,y,-z)}
+  return linhas3d(pts,mat)}
+/* como cada volume é desenhado, pelo nome do tipo de volume */
+function formaDe(nn){
+  if(/^TRELICA Q50 CUBO REFORCADO/.test(nn))return'cubo-ref';
+  if(/^TRELICA Q(30|50) CUMEEIRA CURVA/.test(nn))return'cumeeira-curva';
+  if(/^TRELICA Q(30|50) CUMEEIRA/.test(nn))return'cumeeira';
+  if(/^TRELICA Q(30|50) GRAU/.test(nn))return'grau';
+  if(/^TRELICA Q30 PAU DE CARGA/.test(nn))return'pau-carga';
+  if(/^TRELICA Q(30|50) CUBO/.test(nn))return'cubo';
+  if(/^TRELICA Q(30|50) SLEEVE/.test(nn))return'sleeve';
+  if(/^TRELICA Q30 SAPATA/.test(nn))return'sapata';
+  if(/^TRELICA/.test(nn))return'trelica';
+  if(/^CUBO/.test(nn))return'cubo';
+  if(/^SLEEVE/.test(nn))return'sleeve';
+  if(/^PALETE DE TRELICA/.test(nn))return'palete-trelica';
+  if(/^CONTENTOR/.test(nn))return'contentor';
+  if(/^(CACAMBA|GAIOLA)/.test(nn))return'cacamba';
+  if(/^PALETE/.test(nn))return'palete';
+  if(/^CAIXA/.test(nn))return'caixa';
+  if(/^(FEIXE|PECA LONGA)/.test(nn))return'feixe';
+  if(/^PILHA/.test(nn))return'pilha';
+  if(/^SACO/.test(nn))return'saco';
+  if(/^BANHEIRO/.test(nn))return'banheiro';
+  return'bloco'}
+/* materiais do desenho (reaproveitados em toda a cena) */
+function mats3d(){const T=THREE,L=c=>new T.MeshLambertMaterial({color:c});
+  return{mad:L(0xb07d44),madE:L(0x7d5527),fer:L(0x23262c),ferE:L(0x40464f),ferru:L(0x6e4327),alu:L(0xd3dbe6),
+    aluL:new T.LineBasicMaterial({color:0x8794a6}),
+    borda:new T.LineBasicMaterial({color:0x0b1426,transparent:true,opacity:0.5}),
+    cam:new T.LineBasicMaterial({color:0x000000,transparent:true,opacity:0.32})}}
+/* corpo sólido de um volume: palete de madeira, caçamba de ferro, caixa, feixe, pilha... */
+function peca3d(forma,W,H,D,b,p,M,det,fino){
+  const T=THREE,C=new T.Color(b.cor),g=new T.Group(),cor=new T.MeshLambertMaterial({color:C});
+  const esc=new T.MeshLambertMaterial({color:C.clone().multiplyScalar(0.42)}),
+        esc2=new T.MeshLambertMaterial({color:C.clone().multiplyScalar(0.62)}),
+        met=new T.MeshLambertMaterial({color:new T.Color(0xd3dbe6).lerp(C,0.62)});
+  const cx=(w,hh,d,y,mat)=>{const m=new T.Mesh(new T.BoxGeometry(w,hh,d),mat||cor);m.position.y=y;g.add(m);return m};
+  const kq=Math.min(1,Math.min(W,D)/0.49);/* peças menores (Q30) têm tubo mais fino */
+  const bordas=m=>{if(det)m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry),M.borda))};
+  if(forma==='trelica'){g.add(trelica3d(W,H,D,met,M.aluL));return g}
+  const tb=(a,b,t,mat)=>{const v=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=v.length(),m=new T.Mesh(new T.BoxGeometry(t,L,t),mat||met);
+    m.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());g.add(m);return m};
+  if(forma==='cumeeira-curva'){
+    /* cumeeira curva: igual à central, mas o banzo de cima faz um arco em vez de dois trechos retos */
+    const t=0.05*kq,hz=D/2-t/2,hy=H/2-t/2,hx=W/2-t/2,r=0.07*kq,ap=hy,n=8;
+    const arc=i=>{const u=i/n;return[-hx+2*hx*u,(hy-r)+(ap-(hy-r))*4*u*(1-u)]};
+    [-1,1].forEach(c=>{
+      tb([-W/2,-hy,c*hz],[W/2,-hy,c*hz],t);
+      tb([-hx,-hy,c*hz],[-hx,hy-r,c*hz],t);tb([hx,-hy,c*hz],[hx,hy-r,c*hz],t);
+      for(let i=0;i<n;i++){const a=arc(i),b=arc(i+1);tb([a[0],a[1],c*hz],[b[0],b[1],c*hz],t)}
+      [2,4,6].forEach(i=>{const a=arc(i);tb([a[0],-hy,c*hz],[a[0],a[1],c*hz],t*0.6)});
+      tb([-hx,-hy,c*hz],[0,ap,c*hz],t*0.5,M.alu);tb([hx,-hy,c*hz],[0,ap,c*hz],t*0.5,M.alu)});
+    [-1,1].forEach(a=>{tb([a*hx,hy-r,-hz],[a*hx,hy-r,hz],t*0.7);tb([a*hx,-hy,-hz],[a*hx,-hy,hz],t*0.7)});
+    tb([0,ap,-hz],[0,ap,hz],t*0.7);tb([0,-hy,-hz],[0,-hy,hz],t*0.7);
+    [-1,1].forEach(a=>{const pl=new T.Mesh(new T.BoxGeometry(0.012,H*0.7,D*0.6),M.alu);pl.position.set(a*(W/2),0,0);g.add(pl)});
+    return g}
+  if(forma==='pau-carga'){
+    /* pau de carga manual: chapa de base comprida, dois montantes de chapa nas laterais com furos e travessas */
+    const pl=0.012,bar=0.014;
+    const base=new T.Mesh(new T.BoxGeometry(W,pl,D),M.alu);base.position.y=-H/2+pl/2;g.add(base);
+    [-1,1].forEach(s=>{const lt=new T.Mesh(new T.BoxGeometry(W*0.92,H-pl,0.01),M.alu);lt.position.set(0,pl/2,s*(D/2-0.03));g.add(lt);
+      [-0.36,-0.12,0.12,0.36].forEach(x=>{const p=new T.Mesh(new T.CylinderGeometry(0.011,0.011,0.03,10),met);p.rotation.x=Math.PI/2;p.position.set(x*W,0,s*(D/2-0.03));g.add(p)});
+      [-0.42,0.42].forEach(x=>{tb([x*W,-H/2+pl,s*(D/2-0.06)],[x*W,H/2-0.01,s*(D/2-0.06)],bar)})});
+    [-0.3,0,0.3].forEach(x=>{tb([x*W,H/2-0.02,-(D/2-0.03)],[x*W,H/2-0.02,D/2-0.03],bar)});
+    const bl=new T.Mesh(new T.BoxGeometry(W*0.3,H*0.45,D*0.35),esc2);bl.position.set(0,-H/2+pl+H*0.225,0);g.add(bl);
+    return g}
+  if(forma==='cumeeira'){
+    /* cumeeira central Q50: colunas nas pontas, banzos de baixo retos e banzos de cima em "V invertido" (ângulo sob medida) */
+    const t=0.05*kq,hz=D/2-t/2,hy=H/2-t/2,hx=W/2-t/2,r=0.07*kq,ap=hy;
+    [-1,1].forEach(c=>{
+      tb([-W/2,-hy,c*hz],[W/2,-hy,c*hz],t);                         /* banzo de baixo */
+      tb([-hx,-hy,c*hz],[-hx,hy-r,c*hz],t);tb([hx,-hy,c*hz],[hx,hy-r,c*hz],t);   /* colunas das pontas */
+      tb([-hx,hy-r,c*hz],[0,ap,c*hz],t);tb([0,ap,c*hz],[hx,hy-r,c*hz],t);       /* banzo de cima aberto em V */
+      tb([0,-hy,c*hz],[0,ap,c*hz],t*0.8);                              /* coluna do meio, no vértice */
+      tb([-hx,-hy,c*hz],[0,ap,c*hz],t*0.5,M.alu);tb([hx,-hy,c*hz],[0,ap,c*hz],t*0.5,M.alu)});   /* diagonais */
+    [-1,1].forEach(a=>{tb([a*hx,hy-r,-hz],[a*hx,hy-r,hz],t*0.7);tb([a*hx,-hy,-hz],[a*hx,-hy,hz],t*0.7)});
+    tb([0,ap,-hz],[0,ap,hz],t*0.7);tb([0,-hy,-hz],[0,-hy,hz],t*0.7);
+    [-1,1].forEach(a=>{const pl=new T.Mesh(new T.BoxGeometry(0.012,H*0.7,D*0.6),M.alu);pl.position.set(a*(W/2),0,0);g.add(pl)});
+    return g}
+  if(forma==='grau'){
+    /* grau de 15: o box truss "quebra" 15 graus no meio da peça — a face de uma ponta fica inclinada */
+    const t=0.05*kq,hz=D/2-t/2,hy=H/2-t/2,a=15*Math.PI/180,sa=Math.sin(a),ca=Math.cos(a);
+    const pe=(y,z)=>[W/2+z*sa,y,z*ca];
+    [-1,1].forEach(y=>[-1,1].forEach(z=>tb([-W/2,y*hy,z*hz],pe(y*hy,z*hz),t)));
+    [-1,1].forEach(y=>{tb([-W/2,y*hy,-hz],[-W/2,y*hy,hz],t*0.7);tb(pe(y*hy,-hz),pe(y*hy,hz),t*0.7)});
+    [-1,1].forEach(z=>{tb([-W/2,-hy,z*hz],[-W/2,hy,z*hz],t*0.8);tb(pe(-hy,z*hz),pe(hy,z*hz),t*0.8)});
+    [-1,1].forEach(z=>{tb([-W/2,-hy,z*hz],pe(hy,z*hz),t*0.5,M.alu)});
+    [-1,1].forEach(y=>{tb([-W/2,y*hy,-hz],pe(-y*hy,hz),t*0.5,M.alu)});
+    const pl=new T.Mesh(new T.BoxGeometry(0.012,H*0.7,D*0.6),M.alu);pl.position.set(-W/2,0,0);g.add(pl);
+    const pl2=new T.Mesh(new T.BoxGeometry(0.012,H*0.7,D*0.6),M.alu);pl2.position.set(W/2,0,0);pl2.rotation.y=-a;g.add(pl2);
+    return g}
+  if(forma==='cubo'||forma==='cubo-ref'){
+    /* cubo Q50: 12 tubos nas arestas, bloco de canto nos 8 vértices e contraventamento nas 6 faces */
+    const t=0.05*kq,hx=W/2-t/2,hy=H/2-t/2,hz=D/2-t/2,bk=0.085*kq;
+    [-1,1].forEach(a=>[-1,1].forEach(c=>{
+      const x1=new T.Mesh(new T.BoxGeometry(W,t,t),met);x1.position.set(0,a*hy,c*hz);g.add(x1);
+      const y1=new T.Mesh(new T.BoxGeometry(t,H,t),met);y1.position.set(a*hx,0,c*hz);g.add(y1);
+      const z1=new T.Mesh(new T.BoxGeometry(t,t,D),met);z1.position.set(a*hx,c*hy,0);g.add(z1)}));
+    [-1,1].forEach(a=>[-1,1].forEach(c=>[-1,1].forEach(d=>{
+      const k=new T.Mesh(new T.BoxGeometry(bk,bk,bk),M.alu);k.position.set(a*(W/2-bk/2),c*(H/2-bk/2),d*(D/2-bk/2));g.add(k)})));
+    const P=[],Q=(x,y,z)=>P.push(x,y,z),X=W/2-t,Y=H/2-t,Z=D/2-t;
+    [-1,1].forEach(s=>{Q(-X,-Y,s*(D/2));Q(X,Y,s*(D/2));Q(-X,Y,s*(D/2));Q(X,-Y,s*(D/2));
+      Q(s*(W/2),-Y,-Z);Q(s*(W/2),Y,Z);Q(s*(W/2),-Y,Z);Q(s*(W/2),Y,-Z);
+      Q(-X,s*(H/2),-Z);Q(X,s*(H/2),Z);Q(-X,s*(H/2),Z);Q(X,s*(H/2),-Z)});
+    g.add(linhas3d(P,M.aluL));
+    if(forma==='cubo-ref'){/* X de tubo no centro do cubo, de coluna a coluna */
+      tb([-hx,0,-hz],[hx,0,hz],t*0.85);tb([-hx,0,hz],[hx,0,-hz],t*0.85)}
+    return g}
+  if(forma==='sapata'){
+    /* sapata Q30 (base tubular 0,75 x 0,75): chapa fina com moldura de tubo e travessas em cruz */
+    const t=Math.min(0.05,H*0.8),pl=H*0.25;
+    const ch=new T.Mesh(new T.BoxGeometry(W,pl,D),M.alu);ch.position.y=-H/2+pl/2;g.add(ch);
+    const y=-H/2+pl+t/2,w2=W/2-t/2,d2=D/2-t/2;
+    [-1,1].forEach(s=>{const a1=new T.Mesh(new T.BoxGeometry(W,t,t),met);a1.position.set(0,y,s*d2);g.add(a1);
+      const a2=new T.Mesh(new T.BoxGeometry(t,t,D),met);a2.position.set(s*w2,y,0);g.add(a2)});
+    const c1=new T.Mesh(new T.BoxGeometry(W,t,t),met);c1.position.set(0,y,0);g.add(c1);
+    const c2=new T.Mesh(new T.BoxGeometry(t,t,D),met);c2.position.set(0,y,0);g.add(c2);
+    return g}
+  if(forma==='sleeve'){
+    /* sleeve Q50: 4 colunas nos cantos, moldura de chapa em cima e embaixo e cintas de chapa nas laterais */
+    const t=0.05*kq,bd=0.09*kq,ch=0.03*kq;
+    [-1,1].forEach(a=>[-1,1].forEach(c=>{const q=new T.Mesh(new T.BoxGeometry(t,H,t),met);q.position.set(a*(W/2-t/2),0,c*(D/2-t/2));g.add(q)}));
+    [-1,1].forEach(y=>{const yy=y*(H/2-ch/2);
+      [-1,1].forEach(s=>{const a1=new T.Mesh(new T.BoxGeometry(W,ch,bd),M.alu);a1.position.set(0,yy,s*(D/2-bd/2));g.add(a1);
+        const a2=new T.Mesh(new T.BoxGeometry(bd,ch,D-bd*2),M.alu);a2.position.set(s*(W/2-bd/2),yy,0);g.add(a2)})});
+    [-1,1].forEach(s=>{const l1=new T.Mesh(new T.BoxGeometry(W,H*0.3,0.012),M.alu);l1.position.set(0,0,s*(D/2));g.add(l1);
+      const l2=new T.Mesh(new T.BoxGeometry(0.012,H*0.3,D),M.alu);l2.position.set(s*(W/2),0,0);g.add(l2)});
+    return g}
+  if(forma==='palete'||forma==='pilha'){
+    const bh=forma==='palete'?Math.min(0.13,H*0.26):0;
+    if(bh){const dk=cx(W,bh*0.28,D,-H/2+bh-bh*0.14,M.mad);bordas(dk);
+      for(let i=0;i<3;i++){const t=new T.Mesh(new T.BoxGeometry(W*0.96,bh*0.72,D*0.17),M.madE);t.position.set(0,-H/2+bh*0.36,-D/2+D*(i+0.5)/3);g.add(t)}}
+    const ch=Math.max(0.02,H-bh),c=cx(W,ch,D,-H/2+bh+ch/2);bordas(c);
+    if(det&&b.n>1)c.add(camadas3d(W,ch,D,0,b.n,M.cam));
+    if(b.cintas>0){/* cinta com catraca amarrando o palete */
+      const cm=new T.MeshLambertMaterial({color:0xf07f13}),fw=0.05,ft=0.012,yc=-H/2+bh+ch*0.55;
+      [-1,1].forEach(s=>{const lt=new T.Mesh(new T.BoxGeometry(ft,ch*0.98,fw),cm);lt.position.set(s*(W/2+ft/2),-H/2+bh+ch/2,0);g.add(lt)});
+      const tp=new T.Mesh(new T.BoxGeometry(W+ft*2,ft,fw),cm);tp.position.set(0,-H/2+bh+ch+ft/2,0);g.add(tp);
+      const bt=new T.Mesh(new T.BoxGeometry(W+ft*2,ft,fw),cm);bt.position.set(0,-H/2+bh-ft/2,0);g.add(bt);
+      const ct=new T.Mesh(new T.BoxGeometry(0.1,0.09,0.07),esc2);ct.position.set(W/2+0.03,yc,0);g.add(ct)}
+    return g}
+  if(forma==='cacamba'){
+    const t=0.035,hp=H*0.62,pz=0.075;
+    const fl=cx(W,t,D,-H/2+t/2,esc);bordas(fl);
+    [-1,1].forEach(s=>{const w=cx(t,hp,D,-H/2+hp/2,esc);w.position.x=s*(W/2-t/2);bordas(w)});
+    [-1,1].forEach(s=>{const w=cx(W,hp,t,-H/2+hp/2,esc);w.position.z=s*(D/2-t/2);bordas(w)});
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([a,c])=>{const q=cx(pz,H,pz,0,esc2);q.position.set(a*(W/2-pz/2),0,c*(D/2-pz/2))});
+    /* o que vai dentro: peças deitadas em fileiras encostadas, em camadas, sem passar das paredes */
+    const fo=t+0.015,iw=Math.max(0.05,W-2*fo),id=Math.max(0.05,D-2*fo);
+    const deitX=iw>=id,larg=deitX?id:iw,comp=deitX?iw:id;
+    const cheio=Math.max(0.1,Math.min(1,(b.n||1)/Math.max(1,p.por||1))),hc=Math.max(0.04,(hp-t-0.01)*cheio);
+    const nf=Math.max(4,Math.min(18,Math.round(larg/0.045))),sec=larg/nf,y0=-H/2+t;
+    const topo=Math.min(sec,hc);
+    if(hc>topo+0.005){const bl=cx(comp,hc-topo,larg,y0+(hc-topo)/2,esc2);bl.rotation.y=deitX?0:0;
+      if(!deitX){bl.geometry.dispose();bl.geometry=new T.BoxGeometry(larg,hc-topo,comp)}bordas(bl);
+      if(det){const nc=Math.max(1,Math.round((hc-topo)/sec)),e=0.004,pts=[],X=(deitX?comp:larg)/2+e,Z=(deitX?larg:comp)/2+e;
+        for(let i=1;i<nc;i++){const y=-(hc-topo)/2+i*sec;pts.push(-X,y,-Z,X,y,-Z,X,y,-Z,X,y,Z,X,y,Z,-X,y,Z,-X,y,Z,-X,y,-Z)}
+        if(pts.length)bl.add(linhas3d(pts,M.cam))}}
+    for(let i=0;i<nf;i++){const off=-larg/2+sec*(i+0.5);
+      const bar=new T.Mesh(deitX?new T.BoxGeometry(comp,topo*0.9,sec*0.88):new T.BoxGeometry(sec*0.88,topo*0.9,comp),cor);
+      bar.position.set(deitX?0:off,y0+hc-topo/2,deitX?off:0);g.add(bar)}
+    return g}
+  if(forma==='palete-trelica'){
+    /* berço de madeira com as peças de treliça deitadas dentro, em grade */
+    const bh=Math.min(0.12,H*0.14),alongX=W>=D,comp=alongX?W:D,lado=alongX?D:W;
+    const dk=cx(W,bh*0.3,D,-H/2+bh-bh*0.15,M.mad);bordas(dk);
+    for(let i=0;i<3;i++){const t2=new T.Mesh(new T.BoxGeometry(alongX?W*0.95:0.17*W,bh*0.7,alongX?D*0.17:D*0.95),M.madE);
+      t2.position.set(alongX?0:-W/2+W*(i+0.5)/3,-H/2+bh*0.35,alongX?-D/2+D*(i+0.5)/3:0);g.add(t2)}
+    const n=Math.max(1,b.n||1),hu=H-bh-0.02,s=0.30;
+    const nl=Math.max(1,Math.min(Math.floor(lado/s)||1,n)),nc=Math.max(1,Math.ceil(n/nl)),sv=Math.min(s,hu/nc);
+    const fino=!det||n>16;
+    for(let c=0;c<nc;c++)for(let i=0;i<nl;i++){if(c*nl+i>=n)break;
+      const off=-lado/2+(lado-nl*s)/2+s*(i+0.5),y=-H/2+bh+sv*(c+0.5);
+      const pw=alongX?comp:s*0.94, pd=alongX?s*0.94:comp;
+      if(fino){const bl=cx(pw,sv*0.94,pd,y,cor);bl.position.set(alongX?0:off,y,alongX?off:0);bordas(bl)}
+      else{const tg=trelica3d(pw,sv*0.94,pd,met,M.aluL);tg.position.set(alongX?0:off,y,alongX?off:0);g.add(tg)}}
+    /* montantes do berço */
+    [-1,1].forEach(sx=>{const q=cx(0.05,H*0.9,0.05,-H/2+H*0.45,esc2);q.position.set(alongX?-W/2+0.04:sx*(W/2-0.03),-H/2+H*0.45,alongX?sx*(D/2-0.03):-D/2+0.04);
+      const q2=cx(0.05,H*0.9,0.05,-H/2+H*0.45,esc2);q2.position.set(alongX?W/2-0.04:sx*(W/2-0.03),-H/2+H*0.45,alongX?sx*(D/2-0.03):D/2-0.04)});
+    return g}
+  if(forma==='contentor'){
+    /* IBC sobre estrado: gaiola metálica com o tanque dentro, aberto em cima.
+       É assim que ele é usado aqui — virou caixa, os calços vão dentro do tanque. */
+    const bh=Math.min(0.16,H*0.14),g2=0.026,pe=0.05,gm=esc2;
+    const dk=cx(W,bh*0.3,D,-H/2+bh-bh*0.15,M.mad);bordas(dk);
+    for(let i=0;i<3;i++){const t2=new T.Mesh(new T.BoxGeometry(W*0.95,bh*0.7,D*0.16),M.madE);
+      t2.position.set(0,-H/2+bh*0.35,-D/2+D*(i+0.5)/3);g.add(t2)}
+    const y0=-H/2+bh,hG=H-bh,X=W/2-pe/2,Z=D/2-pe/2;
+    /* tanque: fundo e quatro paredes, sem topo */
+    const plast=new T.MeshLambertMaterial({color:new T.Color(0xeceef2).lerp(C,0.28)});
+    const tw=W-pe*1.6,td=D-pe*1.6,tp2=0.022,hT=hG-0.03;
+    const fd=cx(tw,tp2,td,y0+0.012+tp2/2,plast);bordas(fd);
+    [-1,1].forEach(s=>{const p1=new T.Mesh(new T.BoxGeometry(tp2,hT,td),plast);
+      p1.position.set(s*(tw/2-tp2/2),y0+0.012+hT/2,0);g.add(p1);bordas(p1);
+      const p2=new T.Mesh(new T.BoxGeometry(tw,hT,tp2),plast);
+      p2.position.set(0,y0+0.012+hT/2,s*(td/2-tp2/2));g.add(p2);bordas(p2)});
+    /* cantos chanfrados do tanque */
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(a=>{const ch=new T.Mesh(new T.BoxGeometry(Math.min(tw,td)*0.17,hT,tp2),plast);
+      ch.position.set(a[0]*(tw/2-tp2*1.6),y0+0.012+hT/2,a[1]*(td/2-tp2*1.6));ch.rotation.y=a[0]*a[1]>0?Math.PI/4:-Math.PI/4;g.add(ch)});
+    /* calços dentro do tanque, altura conforme o quanto está cheio */
+    const cheio=Math.max(0.12,Math.min(1,(b.n||1)/Math.max(1,p.por||1))),hc=(hT-0.04)*cheio;
+    if(hc>0.02){const cg=cx(tw-tp2*2.4,hc,td-tp2*2.4,y0+0.012+tp2+hc/2,cor);bordas(cg);
+      if(det)cg.add(camadas3d(tw-tp2*2.4,hc,td-tp2*2.4,0,Math.max(2,Math.round(hc/0.035)),M.cam))}
+    /* válvula do IBC na frente */
+    const vl=new T.Mesh(new T.BoxGeometry(0.1,0.085,0.07),esc);vl.position.set(0,y0+0.09,D/2-0.03);g.add(vl);
+    /* gaiola: montantes, proteções de canto, aros e moldura do topo */
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(a=>{const q=new T.Mesh(new T.BoxGeometry(pe,hG,pe),gm);
+      q.position.set(a[0]*X,y0+hG/2,a[1]*Z);g.add(q);
+      const pr=new T.Mesh(new T.BoxGeometry(pe*1.5,hG*0.15,pe*1.5),esc);
+      pr.position.set(a[0]*X,y0+hG*0.075,a[1]*Z);g.add(pr)});
+    const aro=y=>{[-1,1].forEach(s=>{const a1=new T.Mesh(new T.BoxGeometry(g2,g2,D-pe),gm);a1.position.set(s*X,y,0);g.add(a1)});
+                  [-1,1].forEach(s=>{const a2=new T.Mesh(new T.BoxGeometry(W-pe,g2,g2),gm);a2.position.set(0,y,s*Z);g.add(a2)})};
+    const nAro=Math.max(2,Math.min(4,Math.round(hG/0.3)));
+    for(let i=1;i<=nAro;i++)aro(y0+hG*i/(nAro+1));
+    [-1,1].forEach(s=>{const m1=new T.Mesh(new T.BoxGeometry(g2*1.8,g2*1.8,D),gm);m1.position.set(s*X,y0+hG,0);g.add(m1);
+                       const m2=new T.Mesh(new T.BoxGeometry(W,g2*1.8,g2*1.8),gm);m2.position.set(0,y0+hG,s*Z);g.add(m2)});
+    if(det){/* malha quadriculada da gaiola */
+      const pts=[],xi=X-g2*0.4,zi=Z-g2*0.4,yb=y0+0.03,yt=y0+hG-0.02;
+      const nh=Math.max(5,Math.round(hG/0.12));
+      for(let i=1;i<nh;i++){const y=yb+(yt-yb)*i/nh;
+        pts.push(-xi,y,-zi,xi,y,-zi, xi,y,-zi,xi,y,zi, xi,y,zi,-xi,y,zi, -xi,y,zi,-xi,y,-zi)}
+      const nvx=Math.max(4,Math.round(W/0.12)),nvz=Math.max(4,Math.round(D/0.12));
+      for(let i=1;i<nvx;i++){const x=-xi+2*xi*i/nvx;pts.push(x,yb,-zi,x,yt,-zi, x,yb,zi,x,yt,zi)}
+      for(let i=1;i<nvz;i++){const z=-zi+2*zi*i/nvz;pts.push(-xi,yb,z,-xi,yt,z, xi,yb,z,xi,yt,z)}
+      g.add(linhas3d(pts,new T.LineBasicMaterial({color:0xaab4c2})))}
+    return g}
+  if(forma==='saco'){
+    /* saco de ráfia cheio: bojudo embaixo, afinando até o nó amarrado em cima.
+       Se o volume for mais baixo que largo, o saco viaja deitado. */
+    const pano=new T.MeshLambertMaterial({color:C.clone().lerp(new T.Color(0xf4f1e8),0.42)});
+    const deit=H<Math.min(W,D)*0.85;
+    let AL,Ra,Rb,rot='';
+    if(!deit){AL=H;Ra=W;Rb=D}
+    else if(W>=D){AL=W;Ra=H;Rb=D;rot='z'}
+    else{AL=D;Ra=W;Rb=H;rot='x'}
+    /* perfil do saco: [raio em fração da largura, altura em fração do comprimento] */
+    const PF=[[0,0],[0.41,0],[0.50,0.055],[0.50,0.36],[0.475,0.55],[0.40,0.69],[0.25,0.785],[0.12,0.845],[0.105,0.875]];
+    const gs=new T.Group();
+    const corpo=new T.Mesh(new T.LatheGeometry(PF.map(f=>new T.Vector2(Math.max(0.004,f[0]),f[1]*AL-AL/2)),20),pano);
+    corpo.scale.set(Ra,1,Rb);gs.add(corpo);
+    /* pano sobrando acima do nó, abrindo em leque */
+    const po=new T.Mesh(new T.CylinderGeometry(0.30,0.105,AL*0.125,12,1,true),pano);
+    po.position.y=AL*0.9375-AL/2;po.scale.set(Ra,1,Rb);po.material.side=T.DoubleSide;gs.add(po);
+    /* corda da amarração, bem marcada no gargalo */
+    const cd=new T.Mesh(new T.CylinderGeometry(0.125,0.125,AL*0.055,14),esc);
+    cd.position.y=AL*0.862-AL/2;cd.scale.set(Ra,1,Rb);gs.add(cd);
+    const nd=new T.Mesh(new T.SphereGeometry(0.055,8,6),esc);
+    nd.position.set(0.12*Ra,AL*0.862-AL/2,0);nd.scale.set(Ra,1,Rb);gs.add(nd);
+    if(det){/* vincos do pano */
+      const pp=[],nm=12;
+      for(let k=0;k<nm;k++){const ang=k/nm*Math.PI*2,ca=Math.cos(ang)*1.008,sa=Math.sin(ang)*1.008;
+        for(let i=1;i<PF.length-1;i++){const A=PF[i],Bp=PF[i+1];
+          pp.push(A[0]*ca*Ra,A[1]*AL-AL/2,A[0]*sa*Rb, Bp[0]*ca*Ra,Bp[1]*AL-AL/2,Bp[0]*sa*Rb)}}
+      gs.add(linhas3d(pp,M.aluL))}
+    if(rot==='z')gs.rotation.z=-Math.PI/2;else if(rot==='x')gs.rotation.x=Math.PI/2;
+    g.add(gs);return g}
+  if(forma==='caixa'){
+    /* caixa plástica vazada: rodapé e aro reforçados, miolo aberto com nervuras,
+       e as pontas das peças aparecendo por cima */
+    const e=Math.max(0.008,Math.min(0.016,Math.min(W,D)*0.06));
+    const hb=H*0.16,ht=H*0.17,hm=H-hb-ht;
+    const fd=cx(W,hb,D,-H/2+hb/2,esc2);bordas(fd);
+    const aro=cx(W,ht,D,H/2-ht/2,esc2);bordas(aro);
+    /* miolo: as peças dentro, vistas entre as nervuras */
+    const ct=cx(W-e*2,hm,D-e*2,-H/2+hb+hm/2,cor);
+    [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(q=>{const mt=new T.Mesh(new T.BoxGeometry(e*1.7,hm,e*1.7),esc2);
+      mt.position.set(q[0]*(W/2-e*0.85),-H/2+hb+hm/2,q[1]*(D/2-e*0.85));g.add(mt)});
+    const nx2=Math.max(2,Math.round(W/0.055)),nz2=Math.max(2,Math.round(D/0.055)),y2=-H/2+hb+hm/2;
+    if(fino){const nerv=(w,x,z,n)=>{for(let i=1;i<n;i++){const t=-0.5+i/n;
+        const b2=new T.Mesh(new T.BoxGeometry(w?e*0.8:e,hm,w?e:e*0.8),esc2);
+        b2.position.set(w?t*W:x,y2,w?z:t*D);g.add(b2)}};
+      nerv(1,0,D/2-e*0.5,nx2);nerv(1,0,-D/2+e*0.5,nx2);
+      nerv(0,W/2-e*0.5,0,nz2);nerv(0,-W/2+e*0.5,0,nz2)}
+    else{const pv=[],ya=y2-hm/2,yb2=y2+hm/2,Xf=W/2+0.002,Zf=D/2+0.002;
+      for(let i=1;i<nx2;i++){const t=(-0.5+i/nx2)*W;pv.push(t,ya,-Zf,t,yb2,-Zf, t,ya,Zf,t,yb2,Zf)}
+      for(let i=1;i<nz2;i++){const t=(-0.5+i/nz2)*D;pv.push(-Xf,ya,t,-Xf,yb2,t, Xf,ya,t,Xf,yb2,t)}
+      if(pv.length)g.add(linhas3d(pv,M.cam))}
+    /* pegas nas faces menores */
+    [-1,1].forEach(s=>{const pg=new T.Mesh(new T.BoxGeometry(W*0.32,ht*0.42,e*0.9),esc);
+      pg.position.set(0,H/2-ht*0.42,s*(D/2+e*0.1));g.add(pg)});
+    if(det&&(b.n||1)>1){/* pontas das peças em pé, como se visse a caixa de cima */
+      const n=Math.max(1,Math.min(80,b.n||1)),iw=W-e*3,id=D-e*3;
+      let nx=Math.max(1,Math.round(Math.sqrt(n*iw/Math.max(0.01,id)))),nz=Math.max(1,Math.ceil(n/nx));
+      const rr=Math.min(iw/nx,id/nz)*0.38,yT=H/2-ht+0.002,pts=[],SEG=8;
+      for(let i=0;i<nx;i++)for(let k=0;k<nz;k++){if(i*nz+k>=n)continue;
+        const x0=-iw/2+iw*(i+0.5)/nx,z0=-id/2+id*(k+0.5)/nz;
+        for(let s=0;s<SEG;s++){const t1=s/SEG*Math.PI*2,t2=(s+1)/SEG*Math.PI*2;
+          pts.push(x0+Math.cos(t1)*rr,yT,z0+Math.sin(t1)*rr, x0+Math.cos(t2)*rr,yT,z0+Math.sin(t2)*rr)}}
+      if(pts.length)g.add(linhas3d(pts,M.cam))}
+    return g}
+  if(forma==='feixe'){
+    const n=Math.max(1,Math.min(36,b.n||1)),k=Math.ceil(Math.sqrt(n)),alongZ=D>W,L=alongZ?D:W,lado=Math.min(H,alongZ?W:D),s=lado/k;
+    for(let i=0;i<k;i++)for(let j=0;j<k;j++){if(i*k+j>=n)break;
+      const t=new T.Mesh(new T.BoxGeometry(alongZ?s*0.86:L,s*0.86,alongZ?L:s*0.86),cor);
+      t.position.set(alongZ?-lado/2+s*(i+0.5):0,-H/2+s*(j+0.5),alongZ?0:-lado/2+s*(i+0.5));
+      if(alongZ)t.position.z=0;g.add(t)}
+    return g}
+  if(forma==='banheiro'){
+    const c=cx(W,H,D,0);bordas(c);
+    const pt=cx(W*0.52,H*0.74,0.02,-H*0.08,esc2);pt.position.z=D/2+0.012;bordas(pt);return g}
+  const c=cx(W,H,D,0);bordas(c);
+  if(det&&p.alt&&b.n>1)c.add(camadas3d(W,H,D,0,b.n,M.cam));
+  return g}
+function desenhar(r){
+  const g=init3D();$('#vinfo').hidden=true;
+  if(!g){$('#vsel').innerHTML='<b>3D indisponível</b><br>A visualização precisa de internet para carregar. A lista de carregamento abaixo continua valendo.';return}
+  limpar(g.group);g.meshes=[];
+  if(!r){$('#vsel').innerHTML='Sem simulação';$('#vleg').innerHTML='';$('#passo').max=0;$('#passo').value=0;$('#passoTxt').textContent='0 / 0';return}
+  const V=r.V,H0=1.15,T=THREE;g.V=V;const ox=-V.C/2,oz=-V.L/2;g.ox=ox;g.oz=oz;g.H0=H0;
+  const add=(geo,mat,x,y,z)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);g.group.add(m);return m};
+  const CB={branco:0xeef1f4,azul:0x17325c,laranja:0xf07f13,vidro:0x8fb8e0,pneu:0x191b1f,aro:0xb9bfc8,
+    chassi:0x3a3f47,mad:0xc9b088,madE:0x8d7550,ferro:0x2a2e35};
+  const mat=c=>new T.MeshLambertMaterial({color:c});
+  const aberta=(V.tipo||'Aberta')==='Aberta';
+  const xd=eixoD(V),xt=eixoT(V);
+  const nTras=V.peso>=20000?3:V.peso>=9000?2:1;
+  const semi=xd>=0;                       /* carreta: o "eixo dianteiro" é o pino do cavalo */
+  const rPneu=V.peso<1500?0.33:0.5, larg=V.L/2-0.1;
+  /* roda dupla nos eixos traseiros */
+  function roda(x,dupla){const geo=new T.CylinderGeometry(rPneu,rPneu,0.3,20),ar=new T.CylinderGeometry(rPneu*0.52,rPneu*0.52,0.32,16);
+    [-1,1].forEach(s=>{const off=dupla?[0,0.32]:[0];
+      off.forEach(o=>{const w=add(geo,mat(CB.pneu),x,rPneu,s*(larg-o));w.rotation.x=Math.PI/2;
+        const a=add(ar,mat(CB.aro),x,rPneu,s*(larg-o)+s*0.01);a.rotation.x=Math.PI/2})})}
+  /* ---------- carroceria ---------- */
+  add(new T.BoxGeometry(V.C+0.12,0.1,V.L+0.12),mat(aberta?CB.madE:0x4b5260),0,H0-0.05,0);
+  [-1,1].forEach(s=>add(new T.BoxGeometry(V.C+0.12,0.26,0.1),mat(CB.chassi),0,H0-0.23,s*(V.L*0.3)));
+  if(aberta){
+    const hb=0.5,esp=0.055;
+    /* guarda lateral baixa e cabeceira — o vão de cima fica livre */
+    [-1,1].forEach(s=>{const gl=add(new T.BoxGeometry(V.C,hb,esp),mat(CB.mad),0,H0+hb/2,s*(V.L/2+esp/2));
+      gl.add(new T.LineSegments(new T.EdgesGeometry(gl.geometry),new T.LineBasicMaterial({color:CB.madE})))});
+    add(new T.BoxGeometry(esp,hb,V.L+esp*2),mat(CB.mad),ox+V.C+esp/2,H0+hb/2,0);
+    add(new T.BoxGeometry(esp,Math.min(V.A,1.6),V.L+esp*2),mat(CB.azul),ox-esp/2,H0+Math.min(V.A,1.6)/2,0);
+    /* altura máxima de carga: só o contorno de cima, tracejado */
+    const yl=H0+V.A,pl=[];
+    pl.push(ox,yl,oz, ox+V.C,yl,oz, ox+V.C,yl,oz+V.L, ox,yl,oz+V.L, ox,yl,oz+V.L, ox,yl,oz, ox+V.C,yl,oz, ox+V.C,yl,oz+V.L);
+    const lg=new T.BufferGeometry();lg.setAttribute('position',new T.Float32BufferAttribute(pl,3));
+    const ll=new T.LineSegments(lg,new T.LineDashedMaterial({color:0xffb066,dashSize:0.3,gapSize:0.22,transparent:true,opacity:0.5}));
+    ll.computeLineDistances();g.group.add(ll);
+  }else{
+    const cont=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(V.C,V.A,V.L)),new T.LineBasicMaterial({color:0xffb066}));cont.position.set(0,H0+V.A/2,0);g.group.add(cont);
+    const wall=add(new T.BoxGeometry(V.C,V.A,V.L),new T.MeshBasicMaterial({color:0x9fc0ff,transparent:true,opacity:0.05,depthWrite:false}),0,H0+V.A/2,0);wall.renderOrder=-1;
+  }
+  /* ---------- eixos traseiros ---------- */
+  const passo=1.3,x0t=ox+xt-(nTras-1)*passo/2;
+  for(let i=0;i<nTras;i++)roda(x0t+i*passo,true);
+  /* ---------- cabine / cavalo ---------- */
+  const larC=Math.min(2.45,V.L+0.1),faixa=(xcab,yb,hC,cp)=>{
+    /* identidade: faixa azul com filete laranja nas laterais da cabine */
+    [-1,1].forEach(s=>{add(new T.BoxGeometry(cp*0.82,hC*0.19,0.02),mat(CB.azul),xcab,yb+hC*0.42,s*(larC/2+0.012));
+                       add(new T.BoxGeometry(cp*0.82,hC*0.06,0.02),mat(CB.laranja),xcab,yb+hC*0.29,s*(larC/2+0.012))});
+    add(new T.BoxGeometry(0.02,hC*0.19,larC*0.9),mat(CB.azul),xcab-cp/2-0.012,yb+hC*0.42,0);
+    add(new T.BoxGeometry(0.02,hC*0.06,larC*0.9),mat(CB.laranja),xcab-cp/2-0.012,yb+hC*0.29,0)};
+  if(semi){
+    const xq=ox+xd,yc=0.95;
+    /* chassi do cavalo e 5ª roda */
+    add(new T.BoxGeometry(5.2,0.22,larC*0.8),mat(CB.chassi),xq-1.9,yc-0.11,0);
+    add(new T.BoxGeometry(0.9,0.12,1.1),mat(0x4e545d),xq,yc+0.05,0);
+    roda(xq-0.62,true);roda(xq+0.62,true);
+    const xcab=xq-3.5,cp=2.5,hC=2.5;
+    add(new T.BoxGeometry(cp,hC,larC),mat(CB.branco),xcab,yc+hC/2,0);
+    faixa(xcab,yc,hC,cp);
+    add(new T.BoxGeometry(0.05,0.95,larC-0.26),mat(CB.vidro),xcab-cp/2-0.02,yc+hC*0.72,0);
+    [-1,1].forEach(s=>add(new T.BoxGeometry(cp*0.5,0.8,0.04),mat(CB.vidro),xcab+0.2,yc+hC*0.7,s*(larC/2+0.02)));
+    add(new T.BoxGeometry(0.18,0.5,larC*0.9),mat(CB.chassi),xcab-cp/2-0.12,yc+0.22,0);
+    roda(xcab-0.35,false);
+    /* tanque e para-choque traseiro do semirreboque */
+    add(new T.BoxGeometry(1.1,0.5,0.45),mat(0xa7aeb8),xq-2.6,yc-0.42,-larC/2+0.2);
+    add(new T.BoxGeometry(0.1,0.16,V.L*0.8),mat(CB.ferro),ox+V.C+0.18,0.62,0);
+    [-1,1].forEach(s=>add(new T.BoxGeometry(0.08,0.55,0.08),mat(CB.ferro),ox+V.C+0.18,0.9,s*V.L*0.3));
+  }else{
+    const cp=Math.min(2.1,Math.max(1.4,V.C*0.3)),hC=V.peso<1500?1.6:2.4,yb=V.peso<1500?0.55:0.75;
+    const xcab=ox-cp/2-0.1;
+    add(new T.BoxGeometry(cp,hC,larC),mat(CB.branco),xcab,yb+hC/2,0);
+    faixa(xcab,yb,hC,cp);
+    add(new T.BoxGeometry(0.05,hC*0.38,larC-0.25),mat(CB.vidro),xcab-cp/2-0.02,yb+hC*0.72,0);
+    [-1,1].forEach(s=>add(new T.BoxGeometry(cp*0.5,hC*0.3,0.04),mat(CB.vidro),xcab+0.15,yb+hC*0.7,s*(larC/2+0.02)));
+    add(new T.BoxGeometry(0.16,0.45,larC*0.9),mat(CB.chassi),xcab-cp/2-0.1,yb*0.5+0.12,0);
+    add(new T.BoxGeometry(cp+0.3,0.5,larC*0.85),mat(CB.chassi),xcab,yb-0.1,0);
+    roda(ox+xd,false);
+  }
+  const M=mats3d(),det=r.placed.length<=260,fino=r.placed.length<=70;
+  r.placed.forEach(b=>{const p=perfil(b.pid)||{};const W=Math.max(0.01,b.c-0.012),Hh=Math.max(0.01,b.a-0.012),Dd=Math.max(0.01,b.l-0.012);
+    const cx=ox+b.x+b.c/2,cy=H0+b.z+b.a/2,cz=oz+b.y+b.l/2;
+    const m=add(new T.BoxGeometry(b.c,b.a,b.l),new T.MeshBasicMaterial({color:0xffb066,transparent:true,opacity:0,depthWrite:false}),cx,cy,cz);
+    m.renderOrder=2;m.add(peca3d(formaDe(norm(b.nome)),W,Hh,Dd,b,p,M,det,fino));
+    m.userData.b=b;g.meshes.push(m)});
+  const D=Math.max(V.C,6);g.camera.position.set(D*0.85,H0+V.A+D*0.45,V.L/2+D*0.85);
+  if(g.controls){g.controls.target.set(0,H0+V.A/2,0);g.controls.update()}else g.camera.lookAt(0,H0+V.A/2,0);
+  $('#vsel').innerHTML='<b>'+esc(V.nome)+'</b><br>'+fmt(V.C)+' x '+fmt(V.L)+' x '+fmt(V.A)+' m · '+fkg(V.peso)+'<br>'+((V.tipo||'Aberta')==='Aberta'?'Carroceria aberta. ':'')+'Clique num volume para ver o que é. Arraste para girar, role para zoom.';
+  const tp=[];r.placed.forEach(b=>{if(!tp.some(t=>t.n===b.nome))tp.push({n:b.nome,c:b.cor})});
+  $('#vleg').innerHTML=tp.slice(0,8).map(t=>'<span><i style="background:'+t.c+'"></i>'+esc(t.n)+'</span>').join('')+(tp.length>8?'<span>+'+(tp.length-8)+' tipos</span>':'');
+  const p=$('#passo');p.max=r.placed.length;p.value=r.placed.length;mostrarPasso();
+}
+function mostrarPasso(){if(!G)return;const n=+$('#passo').value;G.meshes.forEach((m,i)=>m.visible=i<n);$('#passoTxt').textContent=n+' / '+G.meshes.length}
+$('#passo').addEventListener('input',()=>{parar();mostrarPasso()});
+function parar(){if(timer){clearInterval(timer);timer=null;$('#bPlay').innerHTML='<i class="fa-solid fa-play"></i>'}}
+$('#bPlay').onclick=()=>{if(timer){parar();return}if(!G||!G.meshes.length)return;const p=$('#passo');if(+p.value>=+p.max)p.value=0;
+  $('#bPlay').innerHTML='<i class="fa-solid fa-pause"></i>';const step=Math.max(1,Math.round(G.meshes.length/120));
+  timer=setInterval(()=>{p.value=Math.min(+p.max,+p.value+step);mostrarPasso();if(+p.value>=+p.max)parar()},60)};
+
+/* ================= render: cadastro ================= */
+const optsJunto=p=>'<select data-k="junto"><option value="">— volume próprio —</option>'+CAT.filter(x=>x.id!==p.id&&!x.junto).map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.junto?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select>';
+const optsSobra=p=>'<select data-k="sobra"><option value="">— o resto fica no mesmo —</option>'+CAT.filter(x=>x.id!==p.id&&x.tipo==='caixa').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.sobra?' selected':'')+'>'+esc(x.nome)+'</option>').join('')+'</select>';
+function renderCat(){const f=norm($('#fCat').value);
+  const lista=CAT.filter(p=>!f||norm(p.nome+' '+p.chaves+' '+p.grupo).includes(f));
+  const n=(p,k,st)=>'<td class="n"><input type="number" min="0" step="'+(st||0.01)+'" data-k="'+k+'" value="'+esc(p[k])+'"></td>';
+  const nd='<td class="n nota">–</td>';
+  $('#tbCat').innerHTML=lista.map(p=>{const lg=p.tipo==='longo';return'<tr data-id="'+esc(p.id)+'">'+
+    '<td><input type="checkbox" data-k="ok"'+(p.ok?' checked':'')+' title="Medidas conferidas"></td>'+
+    '<td><input data-k="nome" value="'+esc(p.nome)+'" style="min-width:200px">'+(p.ok?'':' <span class="tag est">ESTIMADO</span>')+'</td>'+
+    '<td><input data-k="chaves" value="'+esc(p.chaves)+'" style="min-width:160px"></td>'+
+    '<td><select data-k="grupo">'+Object.keys(GRUPOS).map(g=>'<option'+(g===p.grupo?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></td>'+
+    '<td><select data-k="tipo"><option value="caixa"'+(lg?'':' selected')+'>Caixa / palete / pilha</option><option value="longo"'+(lg?' selected':'')+'>Peça longa</option></select></td>'+
+    (lg?n(p,'C')+nd+nd+n(p,'secao'):n(p,'C')+n(p,'L')+n(p,'A')+nd)+
+    n(p,'peso')+n(p,'por',1)+'<td>'+optsSobra(p)+'</td><td>'+optsJunto(p)+'</td>'+n(p,'tara')+
+    '<td>'+(lg?'–':'<input type="checkbox" data-k="alt"'+(p.alt?' checked':'')+'>')+'</td>'+
+    '<td><input type="checkbox" data-k="gira"'+(p.gira?' checked':'')+' title="'+(lg?'Pode ir atravessada na carroceria quando o comprimento cabe na largura':'Pode girar no piso')+'"></td>'+
+    n(p,'cargaMax',10)+n(p,'maxPilha',1)+'<td><input data-k="fam" value="'+esc(p.fam||'')+'" placeholder="—" style="width:96px"></td><td><input type="checkbox" data-k="emCima"'+(p.emCima?' checked':'')+'></td>'+
+    '<td><button class="ico" data-del title="Excluir"><i class="fa-solid fa-trash"></i></button></td></tr>'}).join('')||'<tr><td colspan="21" class="vazio">Nada encontrado.</td></tr>'}
+$('#tbCat').addEventListener('change',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const p=perfil(tr.dataset.id),k=e.target.dataset.k;if(!p||!k)return;
+  if(e.target.type==='checkbox')p[k]=e.target.checked;else if(e.target.type==='number')p[k]=num(e.target.value);else p[k]=e.target.value;
+  if(k==='chaves'){CARGA.linhas.forEach(l=>{if(!l.perfil){const q=achaPerfil(l.nome);if(q){l.perfil=q.id;l.auto=true}}});salvarCarga()}
+  salvarCat();renderCat();renderCarga()});
+$('#tbCat').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const id=e.target.closest('tr').dataset.id,p=perfil(id);
+  modal('Excluir tipo de volume','Excluir <b>'+esc(p.nome)+'</b> do cadastro? Itens da carga que usam ele vão ficar para escolher de novo.',[['Cancelar','lin'],['Excluir','ver',()=>{CAT=CAT.filter(x=>x.id!==id);CARGA.linhas.forEach(l=>{if(l.perfil===id){l.perfil='';l.auto=false}});salvarCat();salvarCarga();renderCat();renderCarga()}]])});
+$('#fCat').addEventListener('input',renderCat);
+$('#bNovoP').onclick=()=>{CAT.unshift({id:'p_'+uid(),nome:'Novo volume',chaves:'',grupo:'Diversos',tipo:'caixa',C:1,L:1,A:1,secao:0.1,peso:10,por:1,sobra:'',junto:'',porAlvo:0,maxPilha:5,tara:0,alt:false,gira:true,cargaMax:300,emCima:true,ok:false});salvarCat();$('#fCat').value='';renderCat()};
+/* ===== banco de produtos da Plenart (Supabase) ===== */
+const SB_CFGS=['plenart_cfg_supabase','plenart_v2_cfg_supabase','plenart_carga_cfg_supabase'];
+function sbCfg(){for(const k of SB_CFGS){try{const c=JSON.parse(localStorage.getItem(k)||'null');
+  if(c&&(c.url||c.supabase)&&(c.chave||c.key||(c.supabase&&c.supabase.chave))){
+    const u=c.url||(c.supabase&&c.supabase.url),ch=c.chave||c.key||(c.supabase&&c.supabase.chave);
+    if(u&&ch)return{url:u,chave:ch}}}catch(e){}}
+  return null}
+async function sbProdutos(cfg){
+  const base=cfg.url.replace(/\/$/,'')+'/rest/v1/plenart_dados',hd={apikey:cfg.chave,Authorization:'Bearer '+cfg.chave};
+  const r=await fetch(base+'?chave=like.'+encodeURIComponent('produto:*')+'&select=chave,valor',{headers:hd});
+  if(!r.ok)throw new Error('O banco respondeu '+r.status+(r.status===401||r.status===403?' (chave sem permissão)':''));
+  let arr=(await r.json()).map(x=>x.valor).filter(Boolean);
+  if(!arr.length){const r2=await fetch(base+'?chave=eq.produtos_cad&select=valor',{headers:hd});
+    if(r2.ok){const a2=await r2.json();if(a2.length&&Array.isArray(a2[0].valor))arr=a2[0].valor}}
+  return arr}
+/* o cadastro de produtos guarda as medidas em cm (formulário) ou em m; decide pelo tamanho */
+function nCampo(o,nomes){if(!o)return null;for(const n of nomes){const v=o[n];if(v!=null&&v!==''&&!isNaN(+v)&&+v>0)return +v}return null}
+function dimMetros(v,unid){if(v==null)return null;
+  const u=norm(unid||'');
+  if(u.indexOf('MM')>=0)return v/1000;
+  if(u.indexOf('CM')>=0)return v/100;
+  if(u==='M'||u.indexOf('METRO')>=0)return v;
+  return v>12?v/100:v}   /* sem unidade: acima de 12 só faz sentido em cm */
+function lerProduto(p){
+  const lg=p.logistica||p.log||{};
+  const un=lg.unidade||lg.unid||lg.dimUnid||lg.medidaUnid||'';
+  return{nome:String(p.nome||'').replace(/\s+/g,' ').trim(),
+    peso:nCampo(lg,['peso','pesoKg','kg','pesoUnit'])??nCampo(p,['peso']),
+    C:dimMetros(nCampo(lg,['c','C','comp','comprimento']),un),
+    L:dimMetros(nCampo(lg,['l','L','larg','largura']),un),
+    A:dimMetros(nCampo(lg,['a','A','alt','altura']),un)}}
+function casaPerfil(nomeProd){
+  const q=achaPerfil(nomeProd);if(q&&!q.junto)return q;
+  const n=norm(nomeProd);
+  return CAT.find(x=>!x.junto&&norm(x.nome)===n)||null}
+async function puxarBanco(cfg){
+  const prods=await sbProdutos(cfg);
+  if(!prods.length)throw new Error('O banco respondeu, mas não veio nenhum produto.');
+  const mud=[];
+  prods.forEach(p=>{const d=lerProduto(p);if(!d.nome)return;
+    const perf=casaPerfil(d.nome);if(!perf)return;
+    const alvo=perf.ehPalete?null:perf;if(!alvo)return;
+    const linha={id:alvo.id,nome:alvo.nome,prod:d.nome,campos:[]};
+    /* peso: no cadastro é por PEÇA, igual ao simulador */
+    if(d.peso!=null&&Math.abs(d.peso-alvo.peso)>0.005)linha.campos.push({k:'peso',de:alvo.peso,para:+d.peso.toFixed(3),rot:'peso/peça (kg)'});
+    /* medidas só valem para o volume de 1 peça (por = 1); embalagem tem medida própria */
+    if((alvo.por||1)===1&&alvo.tipo==='caixa'){
+      [['C','comprimento'],['L','largura'],['A','altura']].forEach(([k,rot])=>{
+        if(d[k]!=null&&Math.abs(d[k]-alvo[k])>0.005)linha.campos.push({k,de:alvo[k],para:+d[k].toFixed(3),rot:rot+' (m)'})});
+    }
+    if(linha.campos.length)mud.push(linha)});
+  return{total:prods.length,mud}}
+function telaBanco(){
+  const cfg=sbCfg();
+  const campos='<div class="nv-cfg"><label class="nota">Endereço do projeto no Supabase</label><input id="nvUrl" placeholder="https://xxxx.supabase.co" value="'+esc(cfg?cfg.url:'')+'">'+
+    '<label class="nota">Chave (publishable ou anon)</label><input id="nvKey" placeholder="sb_publishable_... ou eyJ..." value="'+esc(cfg?cfg.chave:'')+'"></div>';
+  modal('Puxar do banco de produtos',
+    campos+'<p class="nota" style="margin:0">Lê os produtos cadastrados e compara com o cadastro de volumes daqui. Você confere o que mudou antes de aplicar. '+
+    (cfg?'As credenciais vieram do que já estava salvo neste navegador.':'Pegue o endereço e a chave na tela de configuração do Banco de Dados de Produtos.')+
+    '<br><b>Só funciona no arquivo baixado</b> — na versão que abre dentro do Claude o navegador bloqueia a conexão com o banco.</p><div id="nvSaida"></div>',
+    [['Cancelar','lin'],['Ler o banco','lar',()=>{
+      const url=$('#nvUrl').value.trim(),chave=$('#nvKey').value.trim();
+      if(!url||!chave){toast('Preencha o endereço e a chave.');return false}
+      try{localStorage.setItem('plenart_carga_cfg_supabase',JSON.stringify({url,chave}))}catch(e){}
+      $('#nvSaida').innerHTML='<p class="nota">Lendo o banco…</p>';
+      puxarBanco({url,chave}).then(r=>{
+        if(!r.mud.length){$('#nvSaida').innerHTML='<div class="ok" style="margin:12px 0 0">'+r.total+' produtos lidos. O cadastro de volumes já está igual ao banco.</div>';return}
+        const linhas=r.mud.map((m,i)=>m.campos.map((c,j)=>'<tr>'+(j===0?'<td rowspan="'+m.campos.length+'"><input type="checkbox" data-m="'+i+'" checked></td><td rowspan="'+m.campos.length+'">'+esc(m.nome)+'<br><small class="nota">'+esc(m.prod)+'</small></td>':'')+
+          '<td>'+esc(c.rot)+'</td><td class="de">'+fmt(c.de,3)+'</td><td class="para">'+fmt(c.para,3)+'</td></tr>').join('')).join('');
+        $('#nvSaida').innerHTML='<p class="nota" style="margin:12px 0 6px">'+r.total+' produtos lidos · <b>'+r.mud.length+' volume(s) com valor diferente</b>. Desmarque o que não quiser trocar:</p>'+
+          '<div class="scroll" style="max-height:300px"><table class="nv-tab"><thead><tr><th></th><th>Volume daqui</th><th>Campo</th><th>Está</th><th>Banco</th></tr></thead><tbody>'+linhas+'</tbody></table></div>'+
+          '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn lar" id="nvAplicar">Aplicar o que está marcado</button></div>';
+        $('#nvAplicar').onclick=()=>{let n=0;
+          document.querySelectorAll('#nvSaida input[data-m]').forEach(c=>{if(!c.checked)return;
+            const m=r.mud[+c.dataset.m],alvo=perfil(m.id);if(!alvo)return;
+            m.campos.forEach(k=>{alvo[k.k]=k.para});alvo.ok=true;n++});
+          salvarCat();renderCat();renderCarga();RES=null;
+          $('#modal').hidden=true;toast(n+' volume(s) atualizados pelo banco e marcados como conferidos')};
+      }).catch(e=>{$('#nvSaida').innerHTML='<div class="alerta" style="margin:12px 0 0"><b>Não consegui ler o banco.</b><br>'+esc(e.message)+
+        '<br><span class="nota">Se está usando a versão que abre dentro do Claude, baixe o arquivo e abra no navegador — lá a conexão funciona.</span></div>'});
+      return false}]],true)}
+$('#bNuvem').onclick=telaBanco;
+$('#bBkp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify({cat:CAT,frota:FROTA}));toast('Backup copiado. Cole num bloco de notas para guardar.')}catch(e){toast('Não consegui copiar aqui')}};
+$('#bRest').onclick=()=>modal('Colar backup','<textarea id="mBkp" rows="8" style="width:100%" placeholder="Cole aqui o backup copiado"></textarea>',[['Cancelar','lin'],['Restaurar','lar',()=>{try{const d=JSON.parse($('#mBkp').value);if(!Array.isArray(d.cat))throw 0;CAT=d.cat;if(d.frota)FROTA=d.frota;salvarCat();salvarFrota();renderTudo();toast('Backup restaurado')}catch(e){toast('Texto de backup inválido');return false}}]]);
+$('#bPadrao').onclick=()=>modal('Restaurar padrão','Voltar o cadastro de volumes para os valores de referência? O que vocês editaram aqui vai ser perdido.',[['Cancelar','lin'],['Restaurar','ver',()=>{CAT=padrao();salvarCat();renderCat();renderCarga()}]]);
+
+/* ================= render: frota ================= */
+const selCarr=v=>{const t=v.tipo||'Aberta';return'<select data-k="tipo">'+['Aberta','Baú','Sider'].map(o=>'<option'+(o===t?' selected':'')+'>'+o+'</option>').join('')+'</select>'};
+function renderFrota(){const nx=(v,k)=>'<td class="n"><input type="number" step="0.01" data-k="'+k+'" value="'+esc(v[k]==null?'':v[k])+'"></td>';const n=(v,k)=>'<td class="n"><input type="number" min="0" step="0.01" data-k="'+k+'" value="'+esc(v[k])+'"></td>';
+  $('#tbProp').innerHTML=FROTA.propria.map(v=>'<tr data-id="'+esc(v.id)+'"><td><input data-k="nome" value="'+esc(v.nome)+'" style="min-width:180px"></td><td>'+selCarr(v)+'</td>'+n(v,'C')+n(v,'L')+n(v,'A')+n(v,'peso')+nx(v,'exD')+nx(v,'exT')+nx(v,'capD')+nx(v,'capT')+'<td><button class="ico" data-del><i class="fa-solid fa-trash"></i></button></td></tr>').join('')||'<tr><td colspan="11" class="vazio">Nenhum caminhão próprio cadastrado.</td></tr>';
+  $('#tbPad').innerHTML=FROTA.padrao.map(v=>'<tr data-id="'+esc(v.id)+'"><td><b>'+esc(v.nome)+'</b></td><td>'+selCarr(v)+'</td>'+n(v,'C')+n(v,'L')+n(v,'A')+n(v,'peso')+nx(v,'exD')+nx(v,'exT')+nx(v,'capD')+nx(v,'capT')+'</tr>').join('')}
+const frotaChange=e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const v=achaV(tr.dataset.id),k=e.target.dataset.k;if(!v||!k)return;v[k]=e.target.type==='number'?num(e.target.value):e.target.value;salvarFrota()};
+$('#tbProp').addEventListener('change',frotaChange);$('#tbPad').addEventListener('change',frotaChange);
+$('#tbProp').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const id=e.target.closest('tr').dataset.id;FROTA.propria=FROTA.propria.filter(v=>v.id!==id);salvarFrota();renderFrota()});
+$('#bNovoV').onclick=()=>{FROTA.propria.push({id:'v_'+uid(),nome:'Caminhão '+(FROTA.propria.length+1),tipo:'Aberta',C:7.5,L:2.45,A:2.6,peso:10000,exD:-1.1,exT:5.7,capD:0,capT:0,usar:true,qtd:0});salvarFrota();renderFrota()};
+
+/* ================= abas ================= */
+function aba(a){document.querySelectorAll('#abas button').forEach(b=>b.classList.toggle('on',b.dataset.a===a));['carga','sim','cat','frota'].forEach(x=>$('#a-'+x).hidden=x!==a);
+  if(a==='sim')renderSim();if(a==='cat')renderCat();if(a==='frota')renderFrota();if(a==='carga')renderCarga()}
+$('#abas').addEventListener('click',e=>{const b=e.target.closest('button');if(b)aba(b.dataset.a)});
+function renderTudo(){renderCarga();renderCat();renderFrota();renderVlist()}
+renderTudo();
+window.__SIM={problemas,moverSel,selecionar,get MSEL(){return MSEL},intercalar,perfilPeso,eixos,volumesDaLinha,tabelaDaPagina,itensDaImagem,ehImagem,ehEmbalagem,montarLinhas,filtrarItens,lerRomaneio,achaPerfil,expandir,ordenar,pack,stats,simular,get RES(){return RES},set CARGA(v){CARGA=v},CAT:()=>CAT};
+}
+</script>
+</body>
+</html>
