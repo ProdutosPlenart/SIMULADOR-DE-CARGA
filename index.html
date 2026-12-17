@@ -579,7 +579,7 @@ function divideLinhaUnica(t,sobra){
     pend.push(x);i++}
   if(pend.length)sobra.push(pend.join(' '));
   return out}
-function lerRomaneio(txt,ignoradas){
+function lerRomaneio(txt,ignoradas,semQtd){
   const out=[],sobra=Array.isArray(ignoradas)?ignoradas:[];
   let linhas=String(txt||'').split(QUEBRA_LINHA).map(s=>s.trim()).filter(Boolean);
   linhas=tiraSequencia(linhas);
@@ -610,9 +610,14 @@ function lerRomaneio(txt,ignoradas){
       let m=t.match(new RegExp('^(\\d+(?:[.,]\\d+)*)\\s*(?:'+UN_TXT+')?\\s*[-–:]?\\s+(.+)$','i'));
       if(m){q=qtdNum(m[1]);nome=m[2]}
       else{m=t.match(new RegExp('^(.+?)\\s*[-–:=xX]?\\s+(\\d+(?:[.,]\\d+)*)\\s*(?:'+UN_TXT+')?$','i'));
-        if(m){nome=m[1].replace(/[\s\-–:=]+$/,'');q=qtdNum(m[2])}}}
+        /* "GRAU DE 15": o 15 é do nome da peça, não é quantidade (só vale como quantidade se vier com unidade) */
+        const temUn=new RegExp('\\d\\s*(?:'+UN_TXT+')$','i').test(t);
+        if(m&&(temUn||!/\b(DE|GRAU|GRAUS)$/i.test(m[1].trim()))){nome=m[1].replace(/[\s\-–:=]+$/,'');q=qtdNum(m[2])}}}
     if(!nome||!(q>0)||/^total/i.test(nome)){
-      if(!/^(total|romaneio|item|itens|qtd|qtde|quantidade|descri|p[aá]g)/i.test(t))sobra.push(t);return}
+      if(/^(total|romaneio|item|itens|qtd|qtde|quantidade|descri|p[aá]g)/i.test(t))return;
+      /* lista só de nomes (sem quantidade): peça que o simulador já conhece entra com 1 para ajustar depois */
+      if(semQtd&&cols.length<=1&&achaPerfil(t)){out.push({nome:t,qtd:1,semQtd:true});return}
+      sobra.push(t);return}
     out.push({nome:nome.trim(),qtd:q});
   });
   return out;
@@ -851,12 +856,12 @@ $('#tbCarga').addEventListener('change',e=>{const tr=e.target.closest('tr[data-i
   salvarCarga();renderCarga()});
 $('#tbCarga').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const tr=e.target.closest('tr');CARGA.linhas=CARGA.linhas.filter(x=>x.id!==tr.dataset.id);salvarCarga();renderCarga()});
 $('#titulo').addEventListener('input',e=>{CARGA.titulo=e.target.value;salvarCarga()});
-$('#bLer').onclick=()=>{const ign=[];const it=lerRomaneio($('#txtRom').value,ign);if(!it.length){toast('Não achei itens com quantidade nesse texto.');return}
+$('#bLer').onclick=()=>{const ign=[];const it=lerRomaneio($('#txtRom').value,ign,true);if(!it.length){toast('Não achei itens com quantidade nesse texto.');return}
   const emb=it.filter(i=>ehEmbalagem(i.nome)).length;const n=addItens(it.filter(i=>!ehEmbalagem(i.nome)));
   /* o que não deu para entender fica na caixa, em vez de sumir */
   $('#txtRom').value=ign.join('\n');
   const pend=CARGA.linhas.filter(l=>!perfil(l.perfil)).length;
-  toast(it.length+' linhas lidas'+(emb?' · '+emb+' de palete/caixa ignoradas (o simulador calcula pelas peças)':'')+(pend?' · '+pend+' para escolher o tipo de volume':'')+(ign.length?' · '+ign.length+' linha(s) sem quantidade ficaram na caixa':''))};
+  toast(it.length+' linhas lidas'+(emb?' · '+emb+' de palete/caixa ignoradas (o simulador calcula pelas peças)':'')+(pend?' · '+pend+' para escolher o tipo de volume':'')+(it.filter(i=>i.semQtd).length?' · '+it.filter(i=>i.semQtd).length+' sem quantidade entraram com 1 (ajuste na lista)':'')+(ign.length?' · '+ign.length+' linha(s) sem quantidade ficaram na caixa':''))};
 $('#bAdd').onclick=()=>modal('Adicionar item','<label class="nota">Nome do item</label><input id="mNome" style="width:100%;margin:4px 0 10px" placeholder="Ex.: TRELIÇA Q30 2M"><label class="nota">Quantidade</label><input id="mQtd" type="number" min="1" value="1" style="width:100%;margin-top:4px">',
   [['Cancelar','lin'],['Adicionar','lar',()=>{const n=$('#mNome').value.trim(),q=num($('#mQtd').value);if(!n||!(q>0)){toast('Preencha nome e quantidade.');return false}addItens([{nome:n,qtd:q}])}]]);
 /* treliça pode viajar solta ou dentro do palete: troca tudo de uma vez */
